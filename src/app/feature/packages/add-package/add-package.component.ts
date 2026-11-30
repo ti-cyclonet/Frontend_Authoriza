@@ -140,6 +140,8 @@ export class AddPackageComponent implements OnInit {
       ctaLabel: ['Elegir Plan'],
       ctaType: ['register'],
       targetApplication: [''],
+      taxTreatment: [''],
+      taxNote: [''],
     });
 
     this.limitsForm = this.fb.group({});
@@ -167,6 +169,8 @@ export class AddPackageComponent implements OnInit {
       ctaLabel: (this.packageToEdit as any).ctaLabel || 'Elegir Plan',
       ctaType: (this.packageToEdit as any).ctaType || 'register',
       targetApplication: (this.packageToEdit as any).targetApplication || '',
+      taxTreatment: (this.packageToEdit as any).taxTreatment || '',
+      taxNote: (this.packageToEdit as any).taxNote || '',
     });
 
     // Precargar variables de límite de uso (dinámicas)
@@ -710,6 +714,15 @@ export class AddPackageComponent implements OnInit {
     // Features are now auto-generated from usageLimitVariables
   }
 
+  /** Texto sugerido para el fundamento; el contador confirma el numeral. */
+  readonly notaExclusionSugerida = 'Servicio de computación en la nube excluido de IVA (art. 476 E.T.).';
+
+  /** Al elegir "Excluido" sin fundamento, se propone el texto sugerido. */
+  onTaxTreatmentChange(): void {
+    const f = this.basicPackageForm;
+    if (f.get('taxTreatment')?.value === 'EXCLUIDO' && !f.get('taxNote')?.value) f.patchValue({ taxNote: this.notaExclusionSugerida });
+  }
+
   submitPackage(): void {
     const formValues = this.basicPackageForm.value;
     const dto: NewPackageDTO = {
@@ -724,6 +737,9 @@ export class AddPackageComponent implements OnInit {
       ctaLabel: formValues.ctaLabel || 'Elegir Plan',
       ctaType: formValues.ctaType || 'register',
       targetApplication: formValues.targetApplication || null,
+      taxTreatment: formValues.taxTreatment || '',
+      // El fundamento solo aplica si es excluido
+      taxNote: formValues.taxTreatment === 'EXCLUIDO' ? (formValues.taxNote || '').trim() : '',
       configurations: this.roleConfigs,
       images: this.images,
       usageLimitVariables: this.buildUsageLimitVariables(),
@@ -756,6 +772,9 @@ export class AddPackageComponent implements OnInit {
           ctaLabel: dto.ctaLabel,
           ctaType: dto.ctaType,
           targetApplication: dto.targetApplication,
+          // '' y null se guardan como "sin definir"
+          taxTreatment: dto.taxTreatment || null,
+          taxNote: dto.taxNote || null,
           configurations: this.roleConfigs,
           usageLimitVariables: dto.usageLimitVariables,
         }).subscribe({

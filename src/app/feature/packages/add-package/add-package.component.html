@@ -56,6 +56,23 @@
               </div>
             </div>
 
+            <!-- IVA del plan: lo usa Authoriza al generar las facturas -->
+            <div class="form-group">
+              <label for="taxTreatment">IVA del plan</label>
+              <select id="taxTreatment" formControlName="taxTreatment" (change)="onTaxTreatmentChange()">
+                <option value="">Sin definir (como hasta ahora)</option>
+                <option value="GRAVADO">Gravado: la factura lleva IVA</option>
+                <option value="EXCLUIDO">Excluido de IVA</option>
+              </select>
+              <small class="tax-hint" *ngIf="basicPackageForm.get('taxTreatment')?.value === 'GRAVADO'">Se usa la tarifa del parámetro "IVA" del periodo; si no está configurado, el 19 %.</small>
+              <small class="tax-hint" *ngIf="!basicPackageForm.get('taxTreatment')?.value">La factura se calcula con los parámetros del periodo, sin regla de IVA propia del plan.</small>
+            </div>
+            <div class="form-group" *ngIf="basicPackageForm.get('taxTreatment')?.value === 'EXCLUIDO'">
+              <label for="taxNote">Fundamento de la exclusión (sale en la factura)</label>
+              <input id="taxNote" formControlName="taxNote" type="text" maxlength="200" [placeholder]="notaExclusionSugerida" autocomplete="off"/>
+              <small class="tax-hint">Confirma el artículo y numeral con el contador.</small>
+            </div>
+
             <!-- Toggles en línea -->
             <div class="toggles-row">
               <label class="toggle-inline" for="isBillable">

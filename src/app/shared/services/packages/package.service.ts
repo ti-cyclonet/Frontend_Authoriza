@@ -73,6 +73,8 @@ export class PackageService {
     formData.append('isHighlighted', String(pkgData.isHighlighted || false));
     if (pkgData.ctaLabel) formData.append('ctaLabel', pkgData.ctaLabel);
     if (pkgData.ctaType) formData.append('ctaType', pkgData.ctaType);
+    if (pkgData.taxTreatment) formData.append('taxTreatment', pkgData.taxTreatment);
+    if (pkgData.taxNote) formData.append('taxNote', pkgData.taxNote);
     formData.append('configurations', JSON.stringify(pkgData.configurations));
 
     // Agregar variables de límite de uso

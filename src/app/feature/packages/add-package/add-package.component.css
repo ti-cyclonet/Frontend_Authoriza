@@ -982,3 +982,6 @@ a.disabled {
 .feature-name { font-size: 0.85rem; font-weight: 500; }
 .small-toggle { margin: 0; }
 .small-toggle input[type="checkbox"] { width: 2.2rem; height: 1.2rem; }
+
+/* IVA del plan */
+.tax-hint { display: block; margin-top: 4px; font-size: 0.78rem; color: #64748b; }
