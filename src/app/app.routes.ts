@@ -92,6 +92,12 @@ export const routes: Routes = [
         canActivate: [AuthGuard],
       },
       {
+        // Comisiones del ecosistema por periodo (solo adminAuthoriza)
+        path: 'comisiones',
+        loadComponent: () => import('./feature/comisiones/comisiones.component').then((m) => m.ComisionesComponent),
+        canActivate: [AuthGuard],
+      },
+      {
         path: 'change-password',
         loadComponent: () =>
           import(
