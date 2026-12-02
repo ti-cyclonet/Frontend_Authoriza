@@ -75,7 +75,7 @@ const ESTADOS: Record<string, string> = { VIGENTE: 'Vigente', FUTURO: 'Programad
               </label>
               <label>Plan en Shotra
                 <select class="form-select form-select-sm" name="simPlan" [(ngModel)]="simPlan">
-                  <option value="FREE">FREE</option><option value="PRO">PRO</option>
+                  <option value="BASE">Base (sin paquete)</option><option value="PRO">PRO (paquete)</option>
                 </select>
               </label>
               <label>Mes
@@ -243,7 +243,7 @@ export class ComisionesComponent implements OnInit {
   saving = false;
 
   simAmount = 150000;
-  simPlan = 'FREE';
+  simPlan = 'BASE';
   simPeriod = '';
   sim: Simulation | null = null;
 
