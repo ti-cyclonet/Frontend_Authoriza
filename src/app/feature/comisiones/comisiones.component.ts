@@ -73,11 +73,6 @@ const ESTADOS: Record<string, string> = { VIGENTE: 'Vigente', FUTURO: 'Programad
               <label>Valor del trabajo
                 <input class="form-control form-control-sm" type="number" min="1" name="simAmount" [(ngModel)]="simAmount">
               </label>
-              <label>Plan en Shotra
-                <select class="form-select form-select-sm" name="simPlan" [(ngModel)]="simPlan">
-                  <option value="BASE">Base (sin paquete)</option><option value="PRO">PRO (paquete)</option>
-                </select>
-              </label>
               <label>Mes
                 <input class="form-control form-control-sm" type="month" name="simPeriod" [(ngModel)]="simPeriod">
               </label>
@@ -243,7 +238,6 @@ export class ComisionesComponent implements OnInit {
   saving = false;
 
   simAmount = 150000;
-  simPlan = 'BASE';
   simPeriod = '';
   sim: Simulation | null = null;
 
@@ -293,7 +287,10 @@ export class ComisionesComponent implements OnInit {
       billingThreshold: base?.billingThreshold ?? 0,
       packageId: base?.packageId ?? null,
       notes: '',
-      tiers: base ? base.tiers.map((t) => ({ ...t })) : this.tab.plans.map((p) => this.tramo(p)),
+      // Solo los tramos de los planes vigentes de la app (Shotra ya no tiene PRO).
+      tiers: base?.tiers.some((t) => this.tab!.plans.includes(t.planKey))
+        ? base.tiers.filter((t) => this.tab!.plans.includes(t.planKey)).map((t) => ({ ...t }))
+        : this.tab.plans.map((p) => this.tramo(p)),
     };
   }
 
@@ -343,7 +340,7 @@ export class ComisionesComponent implements OnInit {
 
   simular(): void {
     if (!(this.simAmount > 0)) return;
-    this.http.post<Simulation>(`${this.url}/simulate`, { amount: this.simAmount, plan: this.simPlan, period: this.simPeriod || undefined }).subscribe({
+    this.http.post<Simulation>(`${this.url}/simulate`, { amount: this.simAmount, period: this.simPeriod || undefined }).subscribe({
       next: (r) => (this.sim = r),
       error: (err) => Swal.fire('No se pudo calcular', this.message(err), 'error'),
     });
