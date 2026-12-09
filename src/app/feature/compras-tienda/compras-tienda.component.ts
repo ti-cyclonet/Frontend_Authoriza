@@ -172,9 +172,11 @@ export class ComprasTiendaComponent implements OnInit {
 
   ngOnInit(): void {
     // Por defecto, el mes en curso
+    // (fechas locales: toISOString daría el día siguiente después de las 7 p. m. en Colombia)
     const hoy = new Date();
-    this.from = new Date(hoy.getFullYear(), hoy.getMonth(), 1).toISOString().slice(0, 10);
-    this.to = hoy.toISOString().slice(0, 10);
+    const dia = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    this.from = dia(new Date(hoy.getFullYear(), hoy.getMonth(), 1));
+    this.to = dia(hoy);
     if (this.isAdmin) this.load();
   }
 
