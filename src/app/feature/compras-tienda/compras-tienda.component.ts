@@ -8,7 +8,7 @@ import { environment } from '../../../environments/environment';
 
 interface StorePurchase {
   id: string; email: string | null; application: string; store: string; environment: string;
-  productId: string; kind: 'subscription' | 'consumable'; description: string | null; eventType: string;
+  productId: string; kind: string; description: string | null; eventType: string;
   periodType: string | null; transactionId: string; originalTransactionId: string | null;
   price: string | null; currency: string | null; takehomeRate: string | null; countryCode: string | null;
   purchasedAt: string; expiresAt: string | null; status: 'paid' | 'refunded'; renewal: string | null;
@@ -25,8 +25,9 @@ const RENOVACION: Record<string, string> = { active: 'Se renueva', cancelled: 'N
 const EVENTOS: Record<string, string> = { INITIAL_PURCHASE: 'Compra inicial', RENEWAL: 'Renovación', NON_RENEWING_PURCHASE: 'Compra' };
 
 /**
- * Compras hechas con la tienda del celular (App Store / Google Play) en las
- * apps del ecosistema (hoy Kiri). No son facturas de CycloNet: Apple o Google
+ * Suscripciones a los planes pagadas con la tienda del celular (App Store /
+ * Google Play) en las apps del ecosistema (hoy Kiri). Las monedas de Kiri ya
+ * no se venden con dinero, así que aquí solo hay planes. No son facturas de CycloNet: Apple o Google
  * venden y facturan, y le pagan a CycloNet su parte. Aquí se ve cuánto pagó
  * cada cliente y cuánto le queda a CycloNet. Solo administradores de Authoriza.
  */
@@ -48,7 +49,7 @@ const EVENTOS: Record<string, string> = { INITIAL_PURCHASE: 'Compra inicial', RE
           <div>
             <h3 class="az-page-title">Compras en tiendas</h3>
             <p class="az-page-subtitle">
-              Planes y monedas pagados desde la app del celular con App Store o Google Play. Apple o Google cobran,
+              Suscripciones a los planes pagadas desde la app del celular con App Store o Google Play. Apple o Google cobran,
               le envían el recibo al cliente y le pagan a CycloNet su parte; por eso no salen como facturas de FactoNet.
             </p>
           </div>
@@ -120,7 +121,7 @@ const EVENTOS: Record<string, string> = { INITIAL_PURCHASE: 'Compra inicial', RE
                     {{ p.price != null ? money(+p.price, p.currency) : '—' }}
                     <div class="ct-meta" *ngIf="p.price != null && p.takehomeRate != null">CycloNet {{ money(+p.price * +p.takehomeRate, p.currency) }}</div>
                   </td>
-                  <td>{{ p.kind === 'subscription' && p.expiresAt ? ('hasta ' + (p.expiresAt | date: 'dd/MM/yyyy')) : (p.kind === 'consumable' ? 'Monedas' : '—') }}</td>
+                  <td>{{ p.expiresAt ? ('hasta ' + (p.expiresAt | date: 'dd/MM/yyyy')) : '—' }}</td>
                   <td>
                     <span class="ct-pill" [ngClass]="p.status === 'refunded' ? 'ct-red' : 'ct-green'">{{ p.status === 'refunded' ? 'Reembolsada' : 'Pagada' }}</span>
                     <span class="ct-pill ct-gray" *ngIf="p.renewal && p.status !== 'refunded'">{{ renovacion[p.renewal] || p.renewal }}</span>
