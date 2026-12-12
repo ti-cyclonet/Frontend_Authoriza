@@ -92,6 +92,12 @@ export const routes: Routes = [
         canActivate: [AuthGuard],
       },
       {
+        // Socios comerciales: código, clientes que traen y su comisión (solo adminAuthoriza)
+        path: 'socios',
+        loadComponent: () => import('./feature/socios/socios.component').then((m) => m.SociosComponent),
+        canActivate: [AuthGuard],
+      },
+      {
         // Comisiones del ecosistema por periodo (solo adminAuthoriza)
         path: 'comisiones',
         loadComponent: () => import('./feature/comisiones/comisiones.component').then((m) => m.ComisionesComponent),
