@@ -16,6 +16,7 @@ interface Policy {
 interface Partner {
   id: string; code: string; name: string; personType: string; documentType: string; documentNumber: string;
   email: string | null; phone: string | null; status: 'ACTIVE' | 'INACTIVE'; notes: string | null; createdAt: string;
+  retentionPercent?: string | number | null;
   clients?: { pending: number; active: number; completed: number; notEligible: number; cancelled: number };
   commissionTotal?: number;
 }
@@ -29,7 +30,15 @@ interface Referral {
   startPeriod: string | null; originalEndDate: string | null; createdBy: string | null; createdAt: string; installments: Installment[];
 }
 
-interface PartnerDetail extends Partner { referrals: Referral[]; policies: Policy[] }
+interface PartnerDetail extends Partner { referrals: Referral[]; policies: Policy[]; portalAccess?: boolean }
+
+interface Liquidation {
+  id: string; partner: { id: string; code: string; name: string } | null; period: string;
+  grossAmount: number; retentionPercent: number; retentionAmount: number; netAmount: number;
+  status: 'PENDING' | 'PAID'; paidAt: string | null; paymentReference: string | null; paidBy: string | null;
+  accountingVoucher: string | null; paymentVoucher: string | null; notes: string | null; createdAt: string;
+  items?: { contractCode: string | null; number: number; period: string; amount: number; status: string }[];
+}
 
 const MODOS: Record<PayoutMode, string> = { UPFRONT: 'Pago único', MONTHLY: 'Mensual' };
 const ESTADOS: Record<string, string> = {
@@ -106,6 +115,61 @@ const CUOTAS: Record<string, string> = {
             </form>
           </section>
 
+          <!-- Liquidaciones -->
+          <section class="sc-box">
+            <div class="sc-head">
+              <h5>Liquidaciones</h5>
+              <div class="sc-row">
+                <select class="form-select form-select-sm sc-filter" name="liqFiltro" [(ngModel)]="liqFiltro" (ngModelChange)="cargarLiquidaciones()" aria-label="Filtrar liquidaciones">
+                  <option value="">Todas</option><option value="PENDING">Por pagar</option><option value="PAID">Pagadas</option>
+                </select>
+                <button type="button" class="btn btn-outline-primary btn-sm" (click)="liquidarAhora()" [disabled]="saving">Causar y liquidar ahora</button>
+              </div>
+            </div>
+            <p class="sc-muted sm">Cada día se causan las cuotas (mes terminado con el cliente activo, o primer pago del cliente en el pago único) y el día 1 se liquida lo causado, una liquidación por socio.
+              FactoNet la contabiliza sola; al registrar el pago, contabiliza el egreso.</p>
+            <p class="sc-muted" *ngIf="!liquidaciones.length">No hay liquidaciones{{ liqFiltro ? ' con ese estado' : '' }}.</p>
+            <div class="table-responsive" *ngIf="liquidaciones.length">
+              <table class="table table-sm sc-table sc-liq">
+                <thead><tr><th>Mes</th><th>Socio</th><th class="r">Bruto</th><th class="r">Retención</th><th class="r">A pagar</th><th>Estado</th><th>Contabilidad</th><th></th></tr></thead>
+                <tbody>
+                  <ng-container *ngFor="let l of liquidaciones">
+                    <tr>
+                      <td>{{ l.period }}</td>
+                      <td>{{ l.partner?.name }} <code>{{ l.partner?.code }}</code></td>
+                      <td class="r">{{ money(l.grossAmount) }}</td>
+                      <td class="r">{{ money(l.retentionAmount) }} <small class="sc-meta">({{ l.retentionPercent }} %)</small></td>
+                      <td class="r"><b>{{ money(l.netAmount) }}</b></td>
+                      <td>
+                        <span class="sc-st" [class.st-PENDING]="l.status === 'PENDING'">{{ l.status === 'PAID' ? 'Pagada' : 'Por pagar' }}</span>
+                        <div class="sc-meta" *ngIf="l.paidAt">{{ l.paidAt }} · {{ l.paymentReference }}</div>
+                      </td>
+                      <td class="sc-meta">
+                        {{ l.accountingVoucher ? 'Causada ' + l.accountingVoucher : 'Por causar' }}
+                        <ng-container *ngIf="l.status === 'PAID'"> · {{ l.paymentVoucher ? 'Egreso ' + l.paymentVoucher : 'egreso pendiente' }}</ng-container>
+                      </td>
+                      <td class="sc-acts">
+                        <button type="button" class="btn btn-link btn-sm p-0" (click)="verLiquidacion(l)">{{ liqAbierta?.id === l.id ? 'Ocultar' : 'Detalle' }}</button>
+                        <button type="button" class="btn btn-link btn-sm p-0" *ngIf="l.status === 'PENDING' && !l.accountingVoucher" (click)="cambiarRetencion(l)">Retención</button>
+                        <button type="button" class="btn btn-primary btn-sm" *ngIf="l.status === 'PENDING'" (click)="registrarPago(l)">Registrar pago</button>
+                      </td>
+                    </tr>
+                    <tr *ngIf="liqAbierta?.id === l.id && liqAbierta?.items">
+                      <td colspan="8">
+                        <table class="table table-sm mb-0">
+                          <thead><tr><th>Contrato</th><th>Cuota</th><th>Mes</th><th class="r">Valor</th><th>Estado</th></tr></thead>
+                          <tbody>
+                            <tr *ngFor="let q of liqAbierta!.items"><td><code>{{ q.contractCode }}</code></td><td>{{ q.number }}</td><td>{{ q.period }}</td><td class="r">{{ money(q.amount) }}</td><td>{{ cuotas[q.status] || q.status }}</td></tr>
+                          </tbody>
+                        </table>
+                      </td>
+                    </tr>
+                  </ng-container>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
           <!-- Socios -->
           <section class="sc-box">
             <div class="sc-head">
@@ -137,6 +201,9 @@ const CUOTAS: Record<string, string> = {
                   <select class="form-select form-select-sm" name="status" [(ngModel)]="partnerForm.status">
                     <option value="ACTIVE">Activo</option><option value="INACTIVE">Inactivo (su código deja de servir)</option>
                   </select>
+                </label>
+                <label>Retención en la fuente % <small>(vacío = 11 % jurídica, 10 % natural)</small>
+                  <input class="form-control form-control-sm" type="number" min="0" max="100" step="0.01" name="retentionPercent" [(ngModel)]="partnerForm.retentionPercent">
                 </label>
                 <label class="sc-wide">Notas<input class="form-control form-control-sm" name="notes" [(ngModel)]="partnerForm.notes" maxlength="500"></label>
               </div>
@@ -178,6 +245,16 @@ const CUOTAS: Record<string, string> = {
               </div>
             </div>
 
+            <div class="sc-head">
+              <p class="sc-label m-0">Portal del socio en FactoNet
+                <span class="sc-st" [class.st-PENDING]="!detalle.portalAccess">{{ detalle.portalAccess ? 'Con acceso' : 'Sin acceso' }}</span>
+              </p>
+              <button type="button" class="btn btn-outline-primary btn-sm" *ngIf="!detalle.portalAccess" (click)="darAcceso(detalle)" [disabled]="saving">Dar acceso</button>
+              <button type="button" class="btn btn-outline-danger btn-sm" *ngIf="detalle.portalAccess" (click)="quitarAcceso(detalle)" [disabled]="saving">Quitar acceso</button>
+            </div>
+            <p class="sc-muted sm">Con acceso, el socio entra a FactoNet con su correo y ve sus clientes, sus comisiones y sus pagos.
+              Si no tiene cuenta en CycloNet, se le crea con una contraseña temporal que le llega al correo.</p>
+
             <p class="sc-label">Enlaces para compartir</p>
             <div class="sc-links">
               <div *ngFor="let l of enlaces(detalle)"><span>{{ l.app }}</span><input class="form-control form-control-sm" [value]="l.url" readonly (focus)="$any($event.target).select()"><button type="button" class="btn btn-outline-secondary btn-sm" (click)="copiar(l.url)">Copiar</button></div>
@@ -194,6 +271,15 @@ const CUOTAS: Record<string, string> = {
                 <b>{{ num(p.ratePercent) }} %</b> · {{ modos[p.payoutMode] }}
                 <span class="sc-meta">{{ p.validFrom }} → {{ p.validTo || 'sin fin' }}</span>
                 <button type="button" class="btn btn-link btn-sm p-0" (click)="cerrarPolitica(p)" *ngIf="!p.validTo">Cerrar</button>
+              </div>
+            </div>
+
+            <p class="sc-label mt-3">Liquidaciones</p>
+            <p class="sc-muted sm" *ngIf="!detalleLiq.length">Aún no tiene liquidaciones.</p>
+            <div class="sc-pols">
+              <div class="sc-pol" *ngFor="let l of detalleLiq">
+                <b>{{ l.period }} · {{ money(l.netAmount) }}</b>
+                <span class="sc-meta">{{ l.status === 'PAID' ? 'Pagada el ' + l.paidAt : 'Por pagar' }} · bruto {{ money(l.grossAmount) }}, retención {{ money(l.retentionAmount) }}</span>
               </div>
             </div>
 
@@ -285,6 +371,10 @@ const CUOTAS: Record<string, string> = {
     .sc-links div { display: grid; grid-template-columns: 90px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: .85rem; }
     .sc-ref { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px; margin-top: 8px; }
     .sc-nums { display: flex; gap: 6px 16px; flex-wrap: wrap; font-size: .85rem; color: #334155; margin-top: 6px; }
+    .sc-filter { width: auto; }
+    .sc-liq td { vertical-align: middle; }
+    .sc-liq tbody tr { cursor: default; }
+    .sc-acts { display: flex; gap: 10px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
     details summary { cursor: pointer; font-size: .82rem; color: #4f46e5; margin-top: 6px; }
     @media (max-width: 900px) { .sc-grid { grid-template-columns: 1fr; } .sc-wide2 { grid-column: auto; } .sc-links div { grid-template-columns: 1fr; } }
   `],
@@ -303,6 +393,11 @@ export class SociosComponent implements OnInit {
   partnerForm: any = null;
   policyForm: { partnerId: string | null; ratePercent: number | null; validFrom: string; validTo: string; payoutMode: PayoutMode } | null = null;
   asig = { contractCode: '', code: '', reason: '' };
+  liquidaciones: Liquidation[] = [];
+  liqFiltro = '';
+  liqAbierta: Liquidation | null = null;
+  detalleLiq: Liquidation[] = [];
+  private readonly liqUrl = `${environment.apiBaseUrl}/partner-liquidations`;
   loading = false;
   saving = false;
   private readonly mes = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7);
@@ -320,13 +415,81 @@ export class SociosComponent implements OnInit {
     this.http.get<Policy[]>(`${this.url}/policies`).subscribe({
       next: (r) => (this.generales = (r || []).filter((p) => !p.partnerId)),
     });
+    this.cargarLiquidaciones();
     if (this.detalle) this.abrir(this.detalle);
+  }
+
+  cargarLiquidaciones(): void {
+    const q = this.liqFiltro ? `?status=${this.liqFiltro}` : '';
+    this.http.get<Liquidation[]>(`${this.liqUrl}${q}`).subscribe({
+      next: (r) => (this.liquidaciones = r || []),
+      error: () => this.fallo('No se pudieron cargar las liquidaciones'),
+    });
+  }
+
+  verLiquidacion(l: Liquidation): void {
+    if (this.liqAbierta?.id === l.id) { this.liqAbierta = null; return; }
+    this.http.get<Liquidation>(`${this.liqUrl}/${l.id}`).subscribe({
+      next: (d) => (this.liqAbierta = d),
+      error: (e) => this.fallo('No se pudo abrir la liquidación', e),
+    });
+  }
+
+  liquidarAhora(): void {
+    this.saving = true;
+    this.http.post<{ accruals: { accrued: number }; period: string; liquidations: number }>(`${this.liqUrl}/run`, {}).subscribe({
+      next: (r) => {
+        this.saving = false;
+        Swal.fire({ icon: 'success', title: 'Listo', text: `Cuotas causadas: ${r.accruals?.accrued ?? 0}. Liquidaciones de ${r.period}: ${r.liquidations}.` });
+        this.cargar();
+      },
+      error: (e) => { this.saving = false; this.fallo('No se pudo liquidar', e); },
+    });
+  }
+
+  async cambiarRetencion(l: Liquidation): Promise<void> {
+    const r = await Swal.fire({
+      title: `Retención de ${l.partner?.name || 'el socio'}`, input: 'number', inputValue: String(l.retentionPercent),
+      inputLabel: 'Porcentaje de retención en la fuente', inputAttributes: { min: '0', max: '100', step: '0.01' },
+      showCancelButton: true, confirmButtonText: 'Guardar', cancelButtonText: 'Cancelar',
+    });
+    if (!r.isConfirmed) return;
+    this.http.patch(`${this.liqUrl}/${l.id}/retention`, { retentionPercent: Number(r.value) }).subscribe({
+      next: () => this.cargarLiquidaciones(),
+      error: (e) => this.fallo('No se pudo cambiar la retención', e),
+    });
+  }
+
+  async registrarPago(l: Liquidation): Promise<void> {
+    const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date());
+    const r = await Swal.fire({
+      title: `Pagar ${this.money(l.netAmount)} a ${l.partner?.name || 'el socio'}`,
+      html: `<p style="margin:0 0 8px;font-size:.9rem">Liquidación de ${l.period}: bruto ${this.money(l.grossAmount)}, retención ${this.money(l.retentionAmount)}.</p>`
+        + `<label style="display:block;text-align:left;font-size:.85rem">Fecha del pago<input id="pagoFecha" type="date" class="swal2-input" value="${hoy}"></label>`
+        + `<label style="display:block;text-align:left;font-size:.85rem">Referencia (transferencia o comprobante)<input id="pagoRef" class="swal2-input" maxlength="120"></label>`,
+      showCancelButton: true, confirmButtonText: 'Registrar pago', cancelButtonText: 'Cancelar', focusConfirm: false,
+      preConfirm: () => {
+        const paidAt = (document.getElementById('pagoFecha') as HTMLInputElement)?.value;
+        const reference = (document.getElementById('pagoRef') as HTMLInputElement)?.value.trim();
+        if (!paidAt || !reference) { Swal.showValidationMessage('Escribe la fecha y la referencia del pago.'); return false; }
+        return { paidAt, reference };
+      },
+    });
+    if (!r.isConfirmed || !r.value) return;
+    this.http.post(`${this.liqUrl}/${l.id}/pay`, r.value).subscribe({
+      next: () => { Swal.fire({ icon: 'success', title: 'Pago registrado', text: 'FactoNet contabilizará el egreso en la próxima sincronización.' }); this.cargar(); },
+      error: (e) => this.fallo('No se pudo registrar el pago', e),
+    });
   }
 
   abrir(s: Partner): void {
     this.http.get<PartnerDetail>(`${this.url}/${s.id}`).subscribe({
       next: (d) => (this.detalle = d),
       error: () => this.fallo('No se pudo abrir el socio'),
+    });
+    this.http.get<Liquidation[]>(`${this.liqUrl}?partnerId=${s.id}`).subscribe({
+      next: (r) => (this.detalleLiq = r || []),
+      error: () => (this.detalleLiq = []),
     });
   }
 
@@ -427,6 +590,42 @@ export class SociosComponent implements OnInit {
 
   money(v: number): string {
     return '$' + Math.round(Number(v) || 0).toLocaleString('es-CO');
+  }
+
+  async darAcceso(s: PartnerDetail): Promise<void> {
+    if (!s.email) { Swal.fire({ icon: 'info', title: 'Falta el correo', text: 'Edita el socio y escribe su correo: con él entra al portal.' }); return; }
+    const ok = await Swal.fire({
+      icon: 'question', title: 'Dar acceso al portal',
+      text: `${s.name} podrá entrar a FactoNet con ${s.email} y ver sus clientes y comisiones. Le enviaremos un correo con las instrucciones.`,
+      showCancelButton: true, confirmButtonText: 'Dar acceso', cancelButtonText: 'Cancelar',
+    });
+    if (!ok.isConfirmed) return;
+    this.saving = true;
+    this.http.post<{ email: string; created: boolean; emailed: boolean }>(`${this.url}/${s.id}/access`, {}).subscribe({
+      next: (r) => {
+        this.saving = false;
+        Swal.fire({
+          icon: r.emailed ? 'success' : 'warning', title: 'Acceso listo',
+          text: (r.created ? `Creamos la cuenta ${r.email}. ` : `Usará su cuenta ${r.email}. `)
+            + (r.emailed ? 'Le enviamos el correo con las instrucciones.' : 'No se pudo enviar el correo: avísale tú (si la cuenta es nueva, restablece su contraseña desde Usuarios).'),
+        });
+        this.abrir(s);
+      },
+      error: (e) => { this.saving = false; this.fallo('No se pudo dar el acceso', e); },
+    });
+  }
+
+  async quitarAcceso(s: PartnerDetail): Promise<void> {
+    const ok = await Swal.fire({
+      icon: 'warning', title: 'Quitar acceso al portal', text: `${s.name} ya no verá sus comisiones en FactoNet. Sus comisiones siguen igual.`,
+      showCancelButton: true, confirmButtonText: 'Quitar acceso', cancelButtonText: 'Cancelar',
+    });
+    if (!ok.isConfirmed) return;
+    this.saving = true;
+    this.http.delete(`${this.url}/${s.id}/access`).subscribe({
+      next: () => { this.saving = false; this.abrir(s); },
+      error: (e) => { this.saving = false; this.fallo('No se pudo quitar el acceso', e); },
+    });
   }
 
   private fallo(titulo: string, e?: any): void {
