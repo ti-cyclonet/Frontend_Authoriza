@@ -30,7 +30,7 @@ interface Referral {
   startPeriod: string | null; originalEndDate: string | null; createdBy: string | null; createdAt: string; installments: Installment[];
 }
 
-interface PartnerDetail extends Partner { referrals: Referral[]; policies: Policy[] }
+interface PartnerDetail extends Partner { referrals: Referral[]; policies: Policy[]; portalAccess?: boolean }
 
 interface Liquidation {
   id: string; partner: { id: string; code: string; name: string } | null; period: string;
@@ -244,6 +244,16 @@ const CUOTAS: Record<string, string> = {
                 <button type="button" class="btn btn-outline-secondary btn-sm" (click)="detalle = null">Cerrar</button>
               </div>
             </div>
+
+            <div class="sc-head">
+              <p class="sc-label m-0">Portal del socio en FactoNet
+                <span class="sc-st" [class.st-PENDING]="!detalle.portalAccess">{{ detalle.portalAccess ? 'Con acceso' : 'Sin acceso' }}</span>
+              </p>
+              <button type="button" class="btn btn-outline-primary btn-sm" *ngIf="!detalle.portalAccess" (click)="darAcceso(detalle)" [disabled]="saving">Dar acceso</button>
+              <button type="button" class="btn btn-outline-danger btn-sm" *ngIf="detalle.portalAccess" (click)="quitarAcceso(detalle)" [disabled]="saving">Quitar acceso</button>
+            </div>
+            <p class="sc-muted sm">Con acceso, el socio entra a FactoNet con su correo y ve sus clientes, sus comisiones y sus pagos.
+              Si no tiene cuenta en CycloNet, se le crea con una contraseña temporal que le llega al correo.</p>
 
             <p class="sc-label">Enlaces para compartir</p>
             <div class="sc-links">
@@ -580,6 +590,42 @@ export class SociosComponent implements OnInit {
 
   money(v: number): string {
     return '$' + Math.round(Number(v) || 0).toLocaleString('es-CO');
+  }
+
+  async darAcceso(s: PartnerDetail): Promise<void> {
+    if (!s.email) { Swal.fire({ icon: 'info', title: 'Falta el correo', text: 'Edita el socio y escribe su correo: con él entra al portal.' }); return; }
+    const ok = await Swal.fire({
+      icon: 'question', title: 'Dar acceso al portal',
+      text: `${s.name} podrá entrar a FactoNet con ${s.email} y ver sus clientes y comisiones. Le enviaremos un correo con las instrucciones.`,
+      showCancelButton: true, confirmButtonText: 'Dar acceso', cancelButtonText: 'Cancelar',
+    });
+    if (!ok.isConfirmed) return;
+    this.saving = true;
+    this.http.post<{ email: string; created: boolean; emailed: boolean }>(`${this.url}/${s.id}/access`, {}).subscribe({
+      next: (r) => {
+        this.saving = false;
+        Swal.fire({
+          icon: r.emailed ? 'success' : 'warning', title: 'Acceso listo',
+          text: (r.created ? `Creamos la cuenta ${r.email}. ` : `Usará su cuenta ${r.email}. `)
+            + (r.emailed ? 'Le enviamos el correo con las instrucciones.' : 'No se pudo enviar el correo: avísale tú (si la cuenta es nueva, restablece su contraseña desde Usuarios).'),
+        });
+        this.abrir(s);
+      },
+      error: (e) => { this.saving = false; this.fallo('No se pudo dar el acceso', e); },
+    });
+  }
+
+  async quitarAcceso(s: PartnerDetail): Promise<void> {
+    const ok = await Swal.fire({
+      icon: 'warning', title: 'Quitar acceso al portal', text: `${s.name} ya no verá sus comisiones en FactoNet. Sus comisiones siguen igual.`,
+      showCancelButton: true, confirmButtonText: 'Quitar acceso', cancelButtonText: 'Cancelar',
+    });
+    if (!ok.isConfirmed) return;
+    this.saving = true;
+    this.http.delete(`${this.url}/${s.id}/access`).subscribe({
+      next: () => { this.saving = false; this.abrir(s); },
+      error: (e) => { this.saving = false; this.fallo('No se pudo quitar el acceso', e); },
+    });
   }
 
   private fallo(titulo: string, e?: any): void {
