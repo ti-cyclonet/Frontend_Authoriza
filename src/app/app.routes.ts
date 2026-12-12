@@ -98,6 +98,12 @@ export const routes: Routes = [
         canActivate: [AuthGuard],
       },
       {
+        // Compras con App Store / Google Play en las apps (hoy Kiri) (solo adminAuthoriza)
+        path: 'compras-tienda',
+        loadComponent: () => import('./feature/compras-tienda/compras-tienda.component').then((m) => m.ComprasTiendaComponent),
+        canActivate: [AuthGuard],
+      },
+      {
         // Comisiones del ecosistema por periodo (solo adminAuthoriza)
         path: 'comisiones',
         loadComponent: () => import('./feature/comisiones/comisiones.component').then((m) => m.ComisionesComponent),
