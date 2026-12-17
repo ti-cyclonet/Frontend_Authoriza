@@ -110,6 +110,42 @@ export class AddPackageComponent implements OnInit {
     { variableName: 'sharedPockets', displayName: 'Bolsillos compartidos' },
     { variableName: 'p2pLoans', displayName: 'Préstamos P2P' },
   ];
+  /**
+   * Funciones de InOut que el plan incluye (variables «feature», 1 = incluida).
+   * Las mismas de Configuración › Funciones de mi negocio en InOut
+   * (Backend_Inout/src/business-modules/business-modules.catalog.ts). Si el
+   * paquete no define una, InOut la considera incluida.
+   */
+  inoutFeatures = [
+    { variableName: 'fCaja', displayName: 'Caja y cierre', group: 'Ventas' },
+    { variableName: 'fVendedores', displayName: 'Vendedor en la venta', group: 'Ventas' },
+    { variableName: 'fComisiones', displayName: 'Comisiones y metas', group: 'Ventas' },
+    { variableName: 'fCredito', displayName: 'Ventas a crédito y cartera', group: 'Ventas' },
+    { variableName: 'fCombosPromos', displayName: 'Combos, promociones y bonos de regalo', group: 'Ventas' },
+    { variableName: 'fPuntos', displayName: 'Puntos de fidelización', group: 'Clientes' },
+    { variableName: 'fTiendaOnline', displayName: 'Tienda online', group: 'Clientes' },
+    { variableName: 'fCuentasPorPagar', displayName: 'Cuentas por pagar', group: 'Inventario y compras' },
+    { variableName: 'fLotes', displayName: 'Lotes y vencimientos', group: 'Inventario y compras' },
+    { variableName: 'fDomicilios', displayName: 'Domicilios con Shotra', group: 'Entregas' },
+    { variableName: 'fCocina', displayName: 'Pantalla de cocina (restaurantes)', group: 'Restaurante' },
+    { variableName: 'fMesas', displayName: 'Mesas y reservas (restaurantes)', group: 'Restaurante' },
+  ];
+
+  get inoutFeatureGroups(): { name: string; items: { variableName: string; displayName: string }[] }[] {
+    const groups: { name: string; items: { variableName: string; displayName: string }[] }[] = [];
+    for (const f of this.inoutFeatures) {
+      let g = groups.find((x) => x.name === f.group);
+      if (!g) groups.push((g = { name: f.group, items: [] }));
+      g.items.push(f);
+    }
+    return groups;
+  }
+
+  /** Funciones del modo de interruptores según la aplicación (Kiri o InOut). */
+  get toggleFeatures(): { variableName: string; displayName: string }[] {
+    return this.getTargetApplication() === 'Inout' ? this.inoutFeatures : this.kiriFeatures;
+  }
+
   kiriFeaturesPage = 0;
   readonly KIRI_FEATURES_PAGE_SIZE = 6;
 
@@ -480,6 +516,9 @@ export class AddPackageComponent implements OnInit {
     { variableName: 'nVentas', displayName: 'Ventas', targetApplication: 'Inout' },
     { variableName: 'nPedidos', displayName: 'Pedidos', targetApplication: 'Inout' },
     { variableName: 'nSesionesCap', displayName: 'Sesiones de Capacitación', targetApplication: 'Inout' },
+    { variableName: 'nProveedores', displayName: 'Proveedores', targetApplication: 'Inout' },
+    { variableName: 'nBodegas', displayName: 'Bodegas', targetApplication: 'Inout' },
+    { variableName: 'nCorreos', displayName: 'Correos enviados', targetApplication: 'Inout' },
     { variableName: 'nDiasUso', displayName: 'Límite Temporal de Uso (días)', targetApplication: 'Inout' },
   ];
 
@@ -536,7 +575,7 @@ export class AddPackageComponent implements OnInit {
   toggleFeature(variableName: string, event: Event): void {
     const checked = (event.target as HTMLInputElement).checked;
     const existing = this.limitVariables.find(v => v.variableName === variableName);
-    const feat = this.kiriFeatures.find(f => f.variableName === variableName);
+    const feat = this.toggleFeatures.find(f => f.variableName === variableName);
 
     if (existing) {
       existing.maxValue = checked ? 1 : 0;
@@ -545,7 +584,7 @@ export class AddPackageComponent implements OnInit {
         variableName,
         displayName: feat?.displayName || variableName,
         maxValue: checked ? 1 : 0,
-        targetApplication: 'Kiri',
+        targetApplication: this.getTargetApplication() === 'Inout' ? 'Inout' : 'Kiri',
         limitType: 'feature',
       });
     }
