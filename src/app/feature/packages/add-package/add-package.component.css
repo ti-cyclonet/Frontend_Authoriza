@@ -985,3 +985,5 @@ a.disabled {
 
 /* IVA del plan */
 .tax-hint { display: block; margin-top: 4px; font-size: 0.78rem; color: #64748b; }
+
+.feature-group-title { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #6b21a8; margin: 0.6rem 0 0.2rem; }

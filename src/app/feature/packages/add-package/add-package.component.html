@@ -290,6 +290,26 @@
             </div>
           </div>
 
+          <!-- InOut: funciones del plan (interruptores) -->
+          <div *ngIf="getTargetApplication() === 'Inout'" class="kiri-features-mode mb-3">
+            <p class="text-muted mb-2" style="font-size: 0.82rem">
+              Funciones de InOut que incluye este plan. La landing las compara entre planes y, en InOut, cada negocio
+              activa las que usa (las de restaurante solo se ofrecen a restaurantes). Lo que apagues aquí queda con candado.
+            </p>
+            <ng-container *ngFor="let g of inoutFeatureGroups">
+              <div class="feature-group-title">{{ g.name }}</div>
+              <div class="features-grid">
+                <div *ngFor="let feat of g.items" class="feature-toggle-row">
+                  <div class="feature-info"><span class="feature-name">{{ feat.displayName }}</span></div>
+                  <label class="toggle-inline small-toggle">
+                    <input type="checkbox" [attr.aria-label]="feat.displayName" [checked]="isFeatureEnabled(feat.variableName)" (change)="toggleFeature(feat.variableName, $event)"/>
+                    <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                  </label>
+                </div>
+              </div>
+            </ng-container>
+          </div>
+
           <!-- Modo InOut / General: Variables de cantidad -->
           <div *ngIf="getTargetApplication() !== 'Kiri'">
             <!-- Acordeón: Variables Configuradas -->
