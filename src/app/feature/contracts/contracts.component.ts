@@ -15,6 +15,7 @@ import { Package } from '../../shared/model/package.model';
 import Swal from 'sweetalert2';
 import { OnpremInstallerService } from '../../shared/services/contracts/onprem-installer.service';
 import { canOfferInstaller, openInstallerDialog } from './onprem-installer-dialog';
+import { openTrialLicenseDialog } from './onprem-trial-dialog';
 
 @Component({
   selector: 'app-contracts',
@@ -59,6 +60,11 @@ export class ContractsComponent implements OnInit {
 
   /** InOut en sitio: el botón "Descargar instalador" solo aparece en contratos de InOut activos. */
   readonly canOfferInstaller = canOfferInstaller;
+
+  /** InOut en sitio: licencia de prueba de 30 días para un cliente nuevo (aún sin contrato). */
+  openTrialLicense() {
+    openTrialLicenseDialog(this.onpremInstallers);
+  }
 
   viewAndDownloadInstaller() {
     const contract = this.selectedContract;

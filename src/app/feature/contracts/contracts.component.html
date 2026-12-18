@@ -12,12 +12,20 @@
     <!-- Header -->
     <div class="page-header">
       <h3 class="dashboard-title">{{ getTranslation('contracts.title') }}</h3>
-      <button class="btn-create" (click)="openAddContractModal()">
-        <svg viewBox="0 0 16 16">
-          <use xlink:href="./assets/icons/bootstrap-icons.svg#plus-lg" />
-        </svg>
-        {{ 'contracts.addNew' | translate }}
-      </button>
+      <div class="d-flex gap-2 flex-wrap">
+        <button class="btn-create btn-trial" (click)="openTrialLicense()" title="Licencia de prueba de 30 días para InOut en sitio">
+          <svg viewBox="0 0 16 16">
+            <use xlink:href="./assets/icons/bootstrap-icons.svg#hourglass-split" />
+          </svg>
+          Licencia de prueba en sitio
+        </button>
+        <button class="btn-create" (click)="openAddContractModal()">
+          <svg viewBox="0 0 16 16">
+            <use xlink:href="./assets/icons/bootstrap-icons.svg#plus-lg" />
+          </svg>
+          {{ 'contracts.addNew' | translate }}
+        </button>
+      </div>
     </div>
     <p class="dashboard-subtitle">{{ getTranslation('contracts.description') }}</p>
   </div>
