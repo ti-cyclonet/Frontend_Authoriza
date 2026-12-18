@@ -43,6 +43,23 @@ export interface InstallerDelivery {
   license: { fileName: string; content: string; validUntil: string };
 }
 
+export interface TrialLicenseRecord {
+  id: string;
+  documentNumber: string;
+  installationCode: string;
+  customerName: string;
+  email: string | null;
+  validUntil: string;
+  issuedBy: string | null;
+  createdAt: string;
+}
+
+export interface TrialLicenseIssued {
+  fileName: string;
+  content: string;
+  license: { validUntil: string; installationCode: string; customerName: string };
+}
+
 /** Instalador de InOut en sitio (solo adminAuthoriza): estado y entrega con enlace firmado. */
 @Injectable({ providedIn: 'root' })
 export class OnpremInstallerService {
@@ -56,5 +73,14 @@ export class OnpremInstallerService {
 
   deliver(contractId: string, body: { validUntil: string; version?: string }): Observable<InstallerDelivery> {
     return this.http.post<InstallerDelivery>(`${this.url}/${contractId}`, body);
+  }
+
+  /** Licencias de prueba de 30 días: una por documento del cliente y una por instalación. */
+  trials(): Observable<TrialLicenseRecord[]> {
+    return this.http.get<TrialLicenseRecord[]>(`${environment.apiBaseUrl}/onprem-licenses/trials?limit=10`);
+  }
+
+  issueTrial(body: { documentNumber: string; customerName: string; installationCode: string; email?: string }): Observable<TrialLicenseIssued> {
+    return this.http.post<TrialLicenseIssued>(`${environment.apiBaseUrl}/onprem-licenses/trial`, body);
   }
 }
