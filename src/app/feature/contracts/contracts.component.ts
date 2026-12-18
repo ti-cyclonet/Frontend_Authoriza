@@ -13,6 +13,8 @@ import { TranslationService } from '../../shared/services/translation.service';
 import { PackageService } from '../../shared/services/packages/package.service';
 import { Package } from '../../shared/model/package.model';
 import Swal from 'sweetalert2';
+import { OnpremInstallerService } from '../../shared/services/contracts/onprem-installer.service';
+import { canOfferInstaller, openInstallerDialog } from './onprem-installer-dialog';
 
 @Component({
   selector: 'app-contracts',
@@ -48,7 +50,21 @@ export class ContractsComponent implements OnInit {
   /** Acción rápida "Nuevo contrato" del menú inferior. */
   private readonly quickCreate = onQuickCreate(() => this.openAddContractModal());
 
-  constructor(private contractService: ContractService, private translationService: TranslationService, private packageService: PackageService) {}
+  constructor(
+    private contractService: ContractService,
+    private translationService: TranslationService,
+    private packageService: PackageService,
+    private onpremInstallers: OnpremInstallerService,
+  ) {}
+
+  /** InOut en sitio: el botón "Descargar instalador" solo aparece en contratos de InOut activos. */
+  readonly canOfferInstaller = canOfferInstaller;
+
+  viewAndDownloadInstaller() {
+    const contract = this.selectedContract;
+    if (!contract) return;
+    openInstallerDialog(contract, this.onpremInstallers);
+  }
 
   ngOnInit(): void {
     this.loadContracts();
