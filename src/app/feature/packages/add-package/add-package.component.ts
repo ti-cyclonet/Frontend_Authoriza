@@ -120,6 +120,7 @@ export class AddPackageComponent implements OnInit {
     { variableName: 'fCaja', displayName: 'Caja y cierre', group: 'Ventas' },
     { variableName: 'fVendedores', displayName: 'Vendedor en la venta', group: 'Ventas' },
     { variableName: 'fComisiones', displayName: 'Comisiones y metas', group: 'Ventas' },
+    { variableName: 'fListasPrecios', displayName: 'Listas de precios', group: 'Ventas' },
     { variableName: 'fCredito', displayName: 'Ventas a crédito y cartera', group: 'Ventas' },
     { variableName: 'fCombosPromos', displayName: 'Combos, promociones y bonos de regalo', group: 'Ventas' },
     { variableName: 'fPuntos', displayName: 'Puntos de fidelización', group: 'Clientes' },
