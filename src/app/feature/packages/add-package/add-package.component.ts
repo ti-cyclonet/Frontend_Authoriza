@@ -126,6 +126,7 @@ export class AddPackageComponent implements OnInit {
     { variableName: 'fTiendaOnline', displayName: 'Tienda online', group: 'Clientes' },
     { variableName: 'fCuentasPorPagar', displayName: 'Cuentas por pagar', group: 'Inventario y compras' },
     { variableName: 'fLotes', displayName: 'Lotes y vencimientos', group: 'Inventario y compras' },
+    { variableName: 'fDocInventario', displayName: 'Entradas y salidas con documento', group: 'Inventario y compras' },
     { variableName: 'fDomicilios', displayName: 'Domicilios con Shotra', group: 'Entregas' },
     { variableName: 'fCocina', displayName: 'Pantalla de cocina (restaurantes)', group: 'Restaurante' },
     { variableName: 'fMesas', displayName: 'Mesas y reservas (restaurantes)', group: 'Restaurante' },
