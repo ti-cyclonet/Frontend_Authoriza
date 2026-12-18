@@ -148,6 +148,9 @@
       <button class="btn-view-action" title="Editar" (click)="viewAndEdit()">
         <svg viewBox="0 0 16 16" fill="currentColor"><use xlink:href="./assets/icons/bootstrap-icons.svg#pencil" /></svg>
       </button>
+      <button class="btn-view-action" title="Descargar instalador (InOut en sitio)" (click)="viewAndDownloadInstaller()" *ngIf="canOfferInstaller(selectedContract)">
+        <svg viewBox="0 0 16 16" fill="currentColor"><use xlink:href="./assets/icons/bootstrap-icons.svg#download" /></svg>
+      </button>
       <button class="btn-view-action" title="Activar" (click)="viewAndActivate()" *ngIf="selectedContract.status !== 'ACTIVE'">
         <svg viewBox="0 0 16 16" fill="currentColor"><use xlink:href="./assets/icons/bootstrap-icons.svg#check-circle" /></svg>
       </button>
