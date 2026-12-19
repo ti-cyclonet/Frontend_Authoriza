@@ -1,0 +1,92 @@
+<section class="orp" aria-labelledby="orp-title">
+  <header class="orp-head">
+    <div class="orp-title-wrap">
+      <span class="orp-badge-ico">
+        <svg viewBox="0 0 16 16"><use xlink:href="./assets/icons/bootstrap-icons.svg#hdd-network" /></svg>
+      </span>
+      <div>
+        <h4 id="orp-title">Solicitudes de InOut en sitio</h4>
+        <p>Llegan del formulario «InOut en mi servidor» de la landing. Envía el instalador y, cuando el cliente te dé el código, emite su licencia de prueba.</p>
+      </div>
+    </div>
+    <div class="orp-actions">
+      <div class="orp-tabs" role="tablist">
+        <button role="tab" [class.on]="scope === 'open'" [attr.aria-selected]="scope === 'open'" (click)="setScope('open')">Abiertas</button>
+        <button role="tab" [class.on]="scope === 'all'" [attr.aria-selected]="scope === 'all'" (click)="setScope('all')">Todas</button>
+      </div>
+      <button class="orp-btn orp-btn-ghost" (click)="addManual()">
+        <svg viewBox="0 0 16 16"><use xlink:href="./assets/icons/bootstrap-icons.svg#plus-lg" /></svg> Registrar
+      </button>
+      <button class="orp-close" (click)="close.emit()" title="Cerrar" aria-label="Cerrar solicitudes">×</button>
+    </div>
+  </header>
+
+  <div class="orp-summary" *ngIf="!loading && !error && scope === 'open' && rows.length">
+    <span class="sum sum-pending"><strong>{{ pending }}</strong> por enviar instalador</span>
+    <span class="sum sum-sent"><strong>{{ waitingCode }}</strong> esperando el código</span>
+  </div>
+
+  <div class="orp-state" *ngIf="loading">
+    <span class="spinner-border spinner-border-sm"></span> Cargando solicitudes…
+  </div>
+  <div class="orp-state orp-error" *ngIf="error">{{ error }} <button class="orp-link" (click)="load()">Reintentar</button></div>
+
+  <div class="orp-empty" *ngIf="!loading && !error && !rows.length">
+    <svg viewBox="0 0 16 16"><use xlink:href="./assets/icons/bootstrap-icons.svg#check2-circle" /></svg>
+    <strong>{{ scope === 'open' ? 'No hay solicitudes pendientes' : 'Aún no hay solicitudes' }}</strong>
+    <small>Cuando alguien pida InOut en su servidor desde la landing, aparece aquí y en el panel de inicio.</small>
+  </div>
+
+  <ul class="orp-list" *ngIf="!loading && !error && rows.length">
+    <li *ngFor="let r of rows; trackBy: trackById" [class]="'orp-item ' + status(r).cls">
+      <div class="orp-main">
+        <div class="orp-line1">
+          <strong class="orp-client">{{ r.customerName }}</strong>
+          <span class="orp-status" [class]="'orp-status ' + status(r).cls">{{ status(r).label }}</span>
+          <span class="orp-tag" *ngIf="r.source === 'manual'">Registrada a mano</span>
+          <span class="orp-tag orp-tag-warn" *ngIf="r.trialUsed && r.status !== 'LICENSED'" title="Este NIT ya tuvo su licencia de prueba">Ya usó la prueba</span>
+        </div>
+        <div class="orp-line2">
+          <span><b>NIT</b> {{ r.documentNumber }}</span>
+          <span *ngIf="r.contactName">
+            <svg viewBox="0 0 16 16"><use xlink:href="./assets/icons/bootstrap-icons.svg#person" /></svg>{{ r.contactName }}
+          </span>
+          <span class="orp-copy" (click)="copy(r.email)" title="Copiar correo">
+            <svg viewBox="0 0 16 16"><use xlink:href="./assets/icons/bootstrap-icons.svg#envelope" /></svg>{{ r.email }}
+          </span>
+          <a *ngIf="r.phone" [href]="waLink(r.phone)" target="_blank" rel="noopener" title="Escribir por WhatsApp">
+            <svg viewBox="0 0 16 16"><use xlink:href="./assets/icons/bootstrap-icons.svg#whatsapp" /></svg>{{ r.phone }}
+          </a>
+        </div>
+        <p class="orp-msg" *ngIf="r.message">“{{ r.message }}”</p>
+        <div class="orp-meta">
+          <span>Llegó {{ daysAgo(r.createdAt) }} · {{ r.createdAt | date: 'd MMM, h:mm a' }}</span>
+          <span *ngIf="r.installerSentAt">· Instalador {{ r.installerVersion }} enviado {{ daysAgo(r.installerSentAt) }}<ng-container *ngIf="r.installerSentBy"> por {{ r.installerSentBy }}</ng-container></span>
+          <span *ngIf="r.licensedAt">· Licenciada el {{ r.licensedAt | date: 'd MMM y' }}</span>
+          <span *ngIf="r.notes" class="orp-note">· {{ r.notes }}</span>
+        </div>
+      </div>
+
+      <div class="orp-cta">
+        <ng-container [ngSwitch]="r.status">
+          <ng-container *ngSwitchCase="'PENDING'">
+            <button class="orp-btn orp-btn-primary" (click)="sendInstaller(r)" [disabled]="busyId === r.id">
+              <svg viewBox="0 0 16 16"><use xlink:href="./assets/icons/bootstrap-icons.svg#send-fill" /></svg> Enviar instalador
+            </button>
+            <button class="orp-link orp-link-muted" (click)="setStatus(r, 'DISCARDED')" [disabled]="busyId === r.id">Descartar</button>
+          </ng-container>
+          <ng-container *ngSwitchCase="'INSTALLER_SENT'">
+            <button class="orp-btn orp-btn-primary" (click)="issueLicense(r)" [disabled]="busyId === r.id">
+              <svg viewBox="0 0 16 16"><use xlink:href="./assets/icons/bootstrap-icons.svg#key-fill" /></svg> Emitir licencia
+            </button>
+            <button class="orp-link" (click)="sendInstaller(r)" [disabled]="busyId === r.id">Reenviar instalador</button>
+            <button class="orp-link orp-link-muted" (click)="setStatus(r, 'DISCARDED')" [disabled]="busyId === r.id">Descartar</button>
+          </ng-container>
+          <ng-container *ngSwitchCase="'DISCARDED'">
+            <button class="orp-btn orp-btn-ghost" (click)="setStatus(r, 'PENDING')" [disabled]="busyId === r.id">Reabrir</button>
+          </ng-container>
+        </ng-container>
+      </div>
+    </li>
+  </ul>
+</section>

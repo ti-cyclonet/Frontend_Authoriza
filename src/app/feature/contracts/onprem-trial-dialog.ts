@@ -7,17 +7,19 @@ import {
   TrialLicenseRecord,
 } from '../../shared/services/contracts/onprem-installer.service';
 
-const esc = (t: unknown) =>
+/** Estilos en src/styles.css (bloque «InOut en sitio», prefijo op-). */
+
+export const esc = (t: unknown) =>
   String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-const dia = (iso: string | null | undefined) =>
+export const dia = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 
 const codigo = (c: string) => (c || '').match(/.{1,4}/g)?.join('-') || c;
 
-function errorText(e: any): string {
+export function errorText(e: any, fallback = 'No se pudo completar la operación.'): string {
   const m = e?.error?.message;
-  return (Array.isArray(m) ? m.join(' ') : m) || e?.message || 'No se pudo emitir la licencia de prueba.';
+  return (Array.isArray(m) ? m.join(' ') : m) || e?.message || fallback;
 }
 
 function downloadText(fileName: string, content: string) {
@@ -31,29 +33,52 @@ function downloadText(fileName: string, content: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+/** Icono de bootstrap-icons (el sprite de la app). */
+export const ico = (name: string) => `<svg class="op-ico" viewBox="0 0 16 16" aria-hidden="true"><use href="./assets/icons/bootstrap-icons.svg#${name}"/></svg>`;
+
+/** Encabezado de color de las ventanas de InOut en sitio. */
+export const opHeader = (kicker: string, title: string, sub = '') => `
+  <div class="op-head">
+    <div class="op-head-kicker">${ico('hdd-network')} ${esc(kicker)}</div>
+    <div class="op-head-title">${esc(title)}</div>
+    ${sub ? `<div class="op-head-sub">${sub}</div>` : ''}
+  </div>`;
+
 function historyHtml(rows: TrialLicenseRecord[]): string {
-  if (!rows.length) return '<p class="text-muted small mb-0">Aún no se han emitido licencias de prueba.</p>';
-  const body = rows
-    .map((t) => `<tr><td>${esc(dia(t.createdAt))}</td><td>${esc(t.customerName)}<br><span class="text-muted">${esc(t.documentNumber)}</span></td><td><code>${esc(codigo(t.installationCode))}</code></td><td>${esc(dia(t.validUntil))}</td></tr>`)
+  if (!rows.length) {
+    return `<div class="op-empty">${ico('inbox')} Aún no se han emitido licencias de prueba.</div>`;
+  }
+  const hoy = Date.now();
+  const items = rows
+    .map((t) => {
+      const vigente = new Date(t.validUntil).getTime() > hoy;
+      return `<li>
+        <div class="op-hist-main"><strong>${esc(t.customerName)}</strong><span>${esc(t.documentNumber)} · <code>${esc(codigo(t.installationCode))}</code></span></div>
+        <div class="op-hist-meta"><span class="op-chip ${vigente ? 'op-chip-ok' : 'op-chip-off'}">${vigente ? 'Vigente' : 'Vencida'} · ${esc(dia(t.validUntil))}</span><small>Emitida ${esc(dia(t.createdAt))}</small></div>
+      </li>`;
+    })
     .join('');
-  return `<p class="small fw-semibold mb-1">Últimas emitidas</p><table class="table table-sm small mb-0"><thead><tr><th>Emitida</th><th>Cliente</th><th>Instalación</th><th>Vence</th></tr></thead><tbody>${body}</tbody></table>`;
+  return `<ul class="op-hist">${items}</ul>`;
 }
 
-async function showInstallerLink(d: TrialInstallerDelivery): Promise<void> {
+/** Enlace generado sin correo (botón manual o si el correo falló): para copiarlo y enviarlo a mano. */
+export async function showInstallerLink(d: TrialInstallerDelivery, aviso = ''): Promise<void> {
   const mb = (d.bytes / 1024 / 1024).toFixed(0);
   const vence = new Date(d.urlExpiresAt).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
   const res = await Swal.fire({
-    icon: 'success',
-    title: 'Enlace del instalador',
-    width: 680,
-    html: `<div class="text-start small">
-      <p>InOut en sitio <strong>${esc(d.version)}</strong> (${esc(mb)} MB). El enlace vence el <strong>${esc(vence)}</strong>.</p>
-      <input class="form-control form-control-sm mb-2" readonly value="${esc(d.url)}" onclick="this.select()">
-      ${d.signatureUrl ? `<p class="mb-2"><a href="${esc(d.signatureUrl)}" target="_blank" rel="noopener">Descargar también la firma (${esc(d.fileName)}.firma)</a></p>` : ''}
-      <p class="mb-1">Envíalo al cliente con el instructivo. Al terminar <code>instalar.sh</code>, el cliente te envía el
-      <strong>código de la instalación</strong> y con él emites su licencia de prueba aquí mismo.</p>
-      <p class="text-muted mb-0">SHA-256: <code style="word-break:break-all">${esc(d.sha256)}</code></p>
-    </div>`,
+    width: 640,
+    customClass: { popup: 'op-popup', confirmButton: 'op-btn op-btn-primary', cancelButton: 'op-btn op-btn-ghost' },
+    buttonsStyling: false,
+    html: `${opHeader('Instalador generado', `InOut en sitio ${d.version}`, `${esc(mb)} MB · el enlace vence el <strong>${esc(vence)}</strong>`)}
+      <div class="op-body">
+        ${aviso ? `<div class="op-alert op-alert-warn">${ico('exclamation-triangle-fill')} ${aviso}</div>` : ''}
+        <label class="op-label">Enlace de descarga</label>
+        <div class="op-copy"><input class="op-input" readonly value="${esc(d.url)}" onclick="this.select()"></div>
+        ${d.signatureUrl ? `<a class="op-link" href="${esc(d.signatureUrl)}" target="_blank" rel="noopener">${ico('patch-check')} Firma del paquete (${esc(d.fileName)}.firma)</a>` : ''}
+        <p class="op-help">Envíalo al cliente con el instructivo. Al terminar <code>instalar.sh</code> te enviará el
+        <strong>código de la instalación</strong> para emitir su licencia.</p>
+        <p class="op-hash">SHA-256 <code>${esc(d.sha256)}</code></p>
+      </div>`,
     showCancelButton: true,
     confirmButtonText: 'Copiar enlace',
     cancelButtonText: 'Cerrar',
@@ -64,12 +89,21 @@ async function showInstallerLink(d: TrialInstallerDelivery): Promise<void> {
   }
 }
 
+export interface TrialPrefill {
+  documentNumber?: string;
+  customerName?: string;
+  email?: string;
+  /** Abre directo en la licencia (el cliente ya instaló). */
+  focusLicense?: boolean;
+}
+
 /**
  * Licencia de prueba de InOut en sitio para un cliente nuevo: 30 días, todas
  * las funciones, amarrada al código de su instalación. Authoriza solo emite
- * una por documento del cliente y una por instalación.
+ * una por documento del cliente y una por instalación. Devuelve true si
+ * emitió la licencia o generó el enlace.
  */
-export async function openTrialLicenseDialog(service: OnpremInstallerService): Promise<void> {
+export async function openTrialLicenseDialog(service: OnpremInstallerService, prefill: TrialPrefill = {}): Promise<boolean> {
   let history: TrialLicenseRecord[] = [];
   try {
     history = await firstValueFrom(service.trials());
@@ -77,43 +111,84 @@ export async function openTrialLicenseDialog(service: OnpremInstallerService): P
     /* el historial es informativo */
   }
 
+  const v = (s?: string) => esc(s || '');
   const form = await Swal.fire({
-    title: 'Licencia de prueba · InOut en sitio',
-    width: 680,
+    width: 720,
+    customClass: {
+      popup: 'op-popup',
+      confirmButton: 'op-btn op-btn-primary',
+      denyButton: 'op-btn op-btn-outline',
+      cancelButton: 'op-btn op-btn-ghost',
+      actions: 'op-actions',
+    },
+    buttonsStyling: false,
     html: `
-      <div class="text-start">
-        <p class="small mb-2">30 días con todas las funciones, solo para la instalación del código indicado.
-        Se emite <strong>una sola</strong> por cliente (documento) y una por instalación.</p>
-        <p class="small mb-2"><strong>¿El cliente aún no ha instalado?</strong> Llena el documento y el nombre y usa
-        <em>Enviar solo el instalador</em>: recibe el enlace de descarga y, tras instalar, te envía el código.</p>
-        <label class="form-label small mb-1" for="tr-code">Código de la instalación (solo para la licencia)</label>
-        <input id="tr-code" class="form-control form-control-sm mb-1 text-uppercase" placeholder="7K2M-QX9D-4HVA-R8TN" maxlength="24" autocomplete="off">
-        <p class="small text-muted mb-2">Lo muestran <code>instalar.sh</code>, <code>sh scripts/licencia.sh</code> o la pantalla Licencia de InOut.</p>
-        <label class="form-label small mb-1" for="tr-doc">NIT o documento del cliente (sin dígito de verificación)</label>
-        <input id="tr-doc" class="form-control form-control-sm mb-2" placeholder="900123456" maxlength="30" autocomplete="off">
-        <label class="form-label small mb-1" for="tr-name">Nombre o razón social</label>
-        <input id="tr-name" class="form-control form-control-sm mb-2" maxlength="200" autocomplete="off">
-        <label class="form-label small mb-1" for="tr-mail">Correo de contacto (opcional)</label>
-        <input id="tr-mail" type="email" class="form-control form-control-sm mb-2" maxlength="255" autocomplete="off">
-        <hr>${historyHtml(history)}
+      ${opHeader('InOut en sitio', 'Licencia de prueba', '30 días con todas las funciones · una por cliente y una por instalación')}
+      <div class="op-body">
+        <section class="op-card">
+          <div class="op-card-title">${ico('building')} Cliente</div>
+          <div class="op-grid">
+            <div class="op-field op-span-2">
+              <label class="op-label" for="tr-name">Nombre o razón social</label>
+              <input id="tr-name" class="op-input" maxlength="200" autocomplete="off" value="${v(prefill.customerName)}" placeholder="Clínica del Norte S.A.S.">
+            </div>
+            <div class="op-field">
+              <label class="op-label" for="tr-doc">NIT o documento <small>sin dígito de verificación</small></label>
+              <input id="tr-doc" class="op-input" maxlength="30" autocomplete="off" inputmode="numeric" value="${v(prefill.documentNumber)}" placeholder="900123456">
+            </div>
+            <div class="op-field">
+              <label class="op-label" for="tr-mail">Correo <small>opcional</small></label>
+              <input id="tr-mail" type="email" class="op-input" maxlength="255" autocomplete="off" value="${v(prefill.email)}" placeholder="sistemas@empresa.com">
+            </div>
+          </div>
+        </section>
+
+        <div class="op-steps">
+          <section class="op-step ${prefill.focusLicense ? '' : 'op-step-active'}">
+            <div class="op-step-num">1</div>
+            <div class="op-step-body">
+              <div class="op-step-title">Instalador</div>
+              <p class="op-help">¿Aún no ha instalado? Genera el enlace de descarga (vence en 24 a 48 horas) con <strong>Enviar solo el instalador</strong>.</p>
+            </div>
+          </section>
+          <section class="op-step ${prefill.focusLicense ? 'op-step-active' : ''}">
+            <div class="op-step-num">2</div>
+            <div class="op-step-body">
+              <div class="op-step-title">Licencia</div>
+              <label class="op-label" for="tr-code">Código de la instalación</label>
+              <input id="tr-code" class="op-input op-input-code" placeholder="7K2M-QX9D-4HVA-R8TN" maxlength="24" autocomplete="off">
+              <p class="op-help">Lo muestran <code>instalar.sh</code>, <code>sh scripts/licencia.sh</code> o la pantalla Licencia de InOut.</p>
+            </div>
+          </section>
+        </div>
+
+        <details class="op-details" ${history.length ? '' : 'open'}>
+          <summary>${ico('clock-history')} Últimas licencias de prueba <span class="op-count">${history.length}</span></summary>
+          ${historyHtml(history)}
+        </details>
       </div>`,
     showCancelButton: true,
     showDenyButton: true,
-    confirmButtonText: 'Emitir licencia de prueba',
-    denyButtonText: 'Enviar solo el instalador',
+    confirmButtonText: `${ico('key-fill')} Emitir licencia de prueba`,
+    denyButtonText: `${ico('cloud-arrow-down')} Enviar solo el instalador`,
     cancelButtonText: 'Cancelar',
+    reverseButtons: false,
     focusConfirm: false,
+    didOpen: () => {
+      const id = prefill.focusLicense ? 'tr-code' : prefill.customerName ? 'tr-code' : 'tr-name';
+      (document.getElementById(id) as HTMLInputElement | null)?.focus();
+    },
     preDeny: async () => {
       const val = (id: string) => ((document.getElementById(id) as HTMLInputElement).value || '').trim();
       const body = { documentNumber: val('tr-doc'), customerName: val('tr-name'), email: val('tr-mail') || undefined };
       if (!body.documentNumber || !body.customerName) {
-        Swal.showValidationMessage('Para el instalador completa el documento y el nombre del cliente.');
+        Swal.showValidationMessage('Para el instalador completa el nombre y el documento del cliente.');
         return false;
       }
       try {
         return await firstValueFrom(service.trialInstaller(body));
       } catch (e) {
-        Swal.showValidationMessage(errorText(e));
+        Swal.showValidationMessage(errorText(e, 'No se pudo generar el enlace del instalador.'));
         return false;
       }
     },
@@ -121,36 +196,40 @@ export async function openTrialLicenseDialog(service: OnpremInstallerService): P
       const val = (id: string) => ((document.getElementById(id) as HTMLInputElement).value || '').trim();
       const body = { installationCode: val('tr-code'), documentNumber: val('tr-doc'), customerName: val('tr-name'), email: val('tr-mail') || undefined };
       if (!body.installationCode || !body.documentNumber || !body.customerName) {
-        Swal.showValidationMessage('Completa el código de la instalación, el documento y el nombre del cliente.');
+        Swal.showValidationMessage('Completa el nombre, el documento y el código de la instalación.');
         return false;
       }
       try {
         return await firstValueFrom(service.issueTrial(body));
       } catch (e) {
-        Swal.showValidationMessage(errorText(e));
+        Swal.showValidationMessage(errorText(e, 'No se pudo emitir la licencia de prueba.'));
         return false;
       }
     },
   });
   if (form.isDenied && form.value) {
     await showInstallerLink(form.value as TrialInstallerDelivery);
-    return;
+    return true;
   }
-  if (!form.isConfirmed || !form.value) return;
+  if (!form.isConfirmed || !form.value) return false;
 
   const r = form.value as TrialLicenseIssued;
   downloadText(r.fileName, r.content);
   await Swal.fire({
-    icon: 'success',
-    title: 'Licencia de prueba emitida',
-    html: `<div class="text-start small">
-      <p>Se descargó <strong>${esc(r.fileName)}</strong>.</p>
-      <p class="mb-1">Cliente: <strong>${esc(r.license.customerName)}</strong></p>
-      <p class="mb-1">Instalación: <code>${esc(r.license.installationCode)}</code></p>
-      <p>Vence el ${esc(dia(r.license.validUntil))}.</p>
-      <p class="text-muted mb-0">Se instala en el servidor del cliente con <code>sh scripts/licencia.sh archivo.lic</code>
-      o en InOut › Licencia. Solo funciona en esa instalación.</p>
-    </div>`,
-    confirmButtonText: 'Cerrar',
+    width: 560,
+    customClass: { popup: 'op-popup', confirmButton: 'op-btn op-btn-primary' },
+    buttonsStyling: false,
+    html: `${opHeader('Licencia de prueba emitida', r.license.customerName, `Vence el <strong>${esc(dia(r.license.validUntil))}</strong>`)}
+      <div class="op-body">
+        <div class="op-alert op-alert-ok">${ico('check-circle-fill')} Se descargó <strong>${esc(r.fileName)}</strong>.</div>
+        <dl class="op-dl">
+          <dt>Instalación</dt><dd><code>${esc(r.license.installationCode)}</code></dd>
+          <dt>Vigencia</dt><dd>30 días, todas las funciones</dd>
+        </dl>
+        <p class="op-help">Envíasela al cliente. Se instala en InOut › Licencia o con <code>sh scripts/licencia.sh archivo.lic</code>,
+        y solo funciona en esa instalación.</p>
+      </div>`,
+    confirmButtonText: 'Listo',
   });
+  return true;
 }

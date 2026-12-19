@@ -72,6 +72,8 @@ export interface DashboardOverview {
     overdueInvoices: { id: number; code: string; value: number; expirationDate: string; client: string; daysOverdue: number }[];
     /** Negocios que solicitaron la facturación electrónica (aún sin activar) y su avance. */
     einvoicingRequests?: { id: string; client: string; email: string; tier: string; requestedAt: string; daysWaiting: number; dataReady: boolean; numberingReady: boolean }[];
+    /** «InOut en mi servidor»: PENDING = falta el instalador; INSTALLER_SENT = falta la licencia. */
+    onpremRequests?: { id: string; client: string; document: string; email: string; status: 'PENDING' | 'INSTALLER_SENT'; requestedAt: string; daysWaiting: number }[];
   };
   series: {
     months: { key: string; label: string; billed: number; collected: number }[];
@@ -86,6 +88,7 @@ export interface DashboardOverview {
     invoices: { id: number; code: string; value: number; status: string; client: string }[];
     users: { id: string; name: string }[];
     payments: { key: string; id: number; code: string; value: number; status: string; client: string }[];
+    onpremRequests?: { id: string; client: string }[];
   };
 }
 

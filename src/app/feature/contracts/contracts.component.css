@@ -474,3 +474,16 @@
   flex: 1;
   grid-column: 1 / -1;
 }
+
+/* Solicitudes de InOut en sitio */
+.btn-requests { position: relative; }
+.btn-requests.has-pending { border-color: #ff7a1a; color: #c2410c; }
+.btn-requests.has-pending:hover, .btn-requests.is-on { background: #ff7a1a; border-color: #ff7a1a; color: #fff; }
+.req-count {
+  min-width: 1.35rem; height: 1.35rem; padding: 0 .35rem; border-radius: 99px; display: inline-grid; place-items: center;
+  background: #ff7a1a; color: #fff; font-size: .72rem; font-weight: 800; line-height: 1;
+  box-shadow: 0 0 0 0 rgba(255, 122, 26, .6); animation: req-pulse 2s infinite;
+}
+.btn-requests.has-pending:hover .req-count, .btn-requests.is-on .req-count { background: #fff; color: #c2410c; }
+@keyframes req-pulse { 70% { box-shadow: 0 0 0 8px rgba(255, 122, 26, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 122, 26, 0); } }
+@media (prefers-reduced-motion: reduce) { .req-count { animation: none; } }
