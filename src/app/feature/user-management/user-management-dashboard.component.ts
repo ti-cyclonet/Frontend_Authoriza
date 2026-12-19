@@ -51,8 +51,9 @@ export class UserManagementDashboardComponent implements OnInit {
   searchTerm: string = '';
   selectedFilter: string = 'all';
   statusFilter: string = 'all';
-  sortField: string = 'displayName';
-  sortDirection: 'asc' | 'desc' = 'asc';
+  // Por defecto, lo último que se modificó va primero.
+  sortField: string = 'lastUpdate';
+  sortDirection: 'asc' | 'desc' = 'desc';
 
   // Paginación
   currentPage: number = 1;
@@ -235,6 +236,14 @@ export class UserManagementDashboardComponent implements OnInit {
 
     // Ordenamiento
     filtered.sort((a, b) => {
+      if (this.sortField === 'lastUpdate') {
+        // Por fecha real (no como texto); los que no tienen fecha van al final.
+        const aTime = Date.parse(a.dtmLatestUpdateDate || '') || 0;
+        const bTime = Date.parse(b.dtmLatestUpdateDate || '') || 0;
+        if (!aTime || !bTime) return bTime - aTime;
+        return this.sortDirection === 'asc' ? aTime - bTime : bTime - aTime;
+      }
+
       const aValue = this.getSortValue(a, this.sortField);
       const bValue = this.getSortValue(b, this.sortField);
       
@@ -271,7 +280,8 @@ export class UserManagementDashboardComponent implements OnInit {
       this.sortDirection = this.sortDirection === 'asc' ? 'desc' : 'asc';
     } else {
       this.sortField = field;
-      this.sortDirection = 'asc';
+      // La fecha arranca por lo más reciente; el resto, de la A a la Z.
+      this.sortDirection = field === 'lastUpdate' ? 'desc' : 'asc';
     }
     this.applyFilters();
   }
