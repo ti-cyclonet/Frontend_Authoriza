@@ -71,6 +71,46 @@ export interface TrialInstallerDelivery {
   urlExpiresAt: string;
 }
 
+export type OnpremRequestStatus = 'PENDING' | 'INSTALLER_SENT' | 'LICENSED' | 'DISCARDED';
+
+/** Solicitud de «InOut en mi servidor» (formulario de la landing o registrada a mano). */
+export interface OnpremRequest {
+  id: string;
+  documentNumber: string;
+  customerName: string;
+  contactName: string | null;
+  email: string;
+  phone: string | null;
+  message: string | null;
+  source: 'landing' | 'manual' | string;
+  status: OnpremRequestStatus;
+  installerSentAt: string | null;
+  installerSentBy: string | null;
+  installerVersion: string | null;
+  installerUrlExpiresAt: string | null;
+  licensedAt: string | null;
+  notes: string | null;
+  createdAt: string;
+  /** Ese documento ya tuvo su licencia de prueba. */
+  trialUsed: boolean;
+  trialValidUntil: string | null;
+}
+
+export interface OnpremEmailPreview {
+  to: string;
+  subject: string;
+  html: string;
+  attachments: string[];
+}
+
+export interface OnpremSendResult {
+  emailSent: boolean;
+  to: string;
+  attachments: string[];
+  delivery: TrialInstallerDelivery;
+  request: OnpremRequest;
+}
+
 /** Instalador de InOut en sitio (solo adminAuthoriza): estado y entrega con enlace firmado. */
 @Injectable({ providedIn: 'root' })
 export class OnpremInstallerService {
@@ -98,5 +138,35 @@ export class OnpremInstallerService {
 
   issueTrial(body: { documentNumber: string; customerName: string; installationCode: string; email?: string }): Observable<TrialLicenseIssued> {
     return this.http.post<TrialLicenseIssued>(`${environment.apiBaseUrl}/onprem-licenses/trial`, body);
+  }
+
+  // ─── Solicitudes de «InOut en mi servidor» ─────────────────────────────
+
+  private get requestsUrl() { return `${environment.apiBaseUrl}/onprem-licenses/requests`; }
+
+  /** open: esperan instalador o licencia; all: también licenciadas y descartadas. */
+  requests(scope: 'open' | 'all' = 'open'): Observable<OnpremRequest[]> {
+    return this.http.get<OnpremRequest[]>(`${this.requestsUrl}?scope=${scope}`);
+  }
+
+  requestCounts(): Observable<{ pending: number; installerSent: number }> {
+    return this.http.get<{ pending: number; installerSent: number }>(`${this.requestsUrl}/counts`);
+  }
+
+  createRequest(body: { documentNumber: string; customerName: string; email: string; contactName?: string; phone?: string; notes?: string }): Observable<OnpremRequest> {
+    return this.http.post<OnpremRequest>(this.requestsUrl, body);
+  }
+
+  updateRequest(id: string, body: { status?: OnpremRequestStatus; notes?: string }): Observable<OnpremRequest> {
+    return this.http.patch<OnpremRequest>(`${this.requestsUrl}/${id}`, body);
+  }
+
+  previewRequestEmail(id: string, body: { note?: string; email?: string }): Observable<OnpremEmailPreview> {
+    return this.http.post<OnpremEmailPreview>(`${this.requestsUrl}/${id}/preview`, body);
+  }
+
+  /** Genera el enlace y le envía al cliente el correo con el instructivo adjunto. */
+  sendRequestInstaller(id: string, body: { note?: string; email?: string }): Observable<OnpremSendResult> {
+    return this.http.post<OnpremSendResult>(`${this.requestsUrl}/${id}/send-installer`, body);
   }
 }

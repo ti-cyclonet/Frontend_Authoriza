@@ -113,7 +113,12 @@
             </th>
             <th>{{ 'userManagement.table.username' | translate }}</th>
             <th class="hide-mobile">{{ 'userManagement.table.status' | translate }}</th>
-            <th class="hide-mobile">{{ 'userManagement.table.lastUpdate' | translate }}</th>
+            <th (click)="sortBy('lastUpdate')" class="sortable hide-mobile">
+              {{ 'userManagement.table.lastUpdate' | translate }}
+              <svg class="sort-icon" viewBox="0 0 16 16">
+                <use xlink:href="./assets/icons/bootstrap-icons.svg#arrow-up-down" />
+              </svg>
+            </th>
             <th>{{ 'userManagement.table.actions' | translate }}</th>
           </tr>
         </thead>

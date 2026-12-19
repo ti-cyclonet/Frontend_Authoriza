@@ -13,6 +13,14 @@
     <div class="page-header">
       <h3 class="dashboard-title">{{ getTranslation('contracts.title') }}</h3>
       <div class="d-flex gap-2 flex-wrap">
+        <button class="btn-create btn-requests" [class.is-on]="showOnpremRequests" [class.has-pending]="onpremPending > 0" (click)="toggleOnpremRequests()"
+                [attr.aria-expanded]="showOnpremRequests" title="Solicitudes de «InOut en mi servidor» que llegan de la landing">
+          <svg viewBox="0 0 16 16">
+            <use xlink:href="./assets/icons/bootstrap-icons.svg#inbox-fill" />
+          </svg>
+          Solicitudes en sitio
+          <span class="req-count" *ngIf="onpremPending > 0">{{ onpremPending }}</span>
+        </button>
         <button class="btn-create btn-trial" (click)="openTrialLicense()" title="Licencia de prueba de 30 días para InOut en sitio">
           <svg viewBox="0 0 16 16">
             <use xlink:href="./assets/icons/bootstrap-icons.svg#hourglass-split" />
@@ -29,6 +37,8 @@
     </div>
     <p class="dashboard-subtitle">{{ getTranslation('contracts.description') }}</p>
   </div>
+
+  <app-onprem-requests-panel *ngIf="showOnpremRequests" (pendingChange)="onpremPending = $event" (close)="showOnpremRequests = false"></app-onprem-requests-panel>
 
   <!-- Content -->
   <div class="content-section">

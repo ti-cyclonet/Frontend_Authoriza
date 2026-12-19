@@ -125,7 +125,7 @@
         </header>
         <ul class="attn" *ngIf="attention.length; else allGood">
           <li *ngFor="let a of attention; trackBy: trackByLabel" [class]="'attn-' + a.tone">
-            <a [routerLink]="a.link">
+            <a [routerLink]="a.link" [queryParams]="a.query || null">
               <span class="attn-icon"><svg viewBox="0 0 16 16"><use [attr.xlink:href]="'./assets/icons/bootstrap-icons.svg#' + a.icon"/></svg></span>
               <span class="attn-body"><strong>{{ a.label }}</strong><small>{{ a.detail }}</small></span>
               <span class="attn-count">{{ a.count }}</span>
@@ -277,7 +277,7 @@
 <div class="news-stack" aria-live="polite">
   <div class="news-bubble" *ngFor="let b of bubbles; trackBy: trackByBubble" [class]="'news-bubble news-' + b.kind" role="status">
     <span class="news-icon">{{ newsIcon(b) }}</span>
-    <a class="news-body" [routerLink]="newsRoute(b)" (click)="dismissBubble(b.id)"><strong>{{ b.title }}</strong><small>{{ b.detail }}</small></a>
+    <a class="news-body" [routerLink]="newsRoute(b)" [queryParams]="newsQuery(b)" (click)="dismissBubble(b.id)"><strong>{{ b.title }}</strong><small>{{ b.detail }}</small></a>
     <button type="button" class="news-close" (click)="dismissBubble(b.id)" aria-label="Cerrar"><svg viewBox="0 0 16 16"><use xlink:href="./assets/icons/bootstrap-icons.svg#x-lg"/></svg></button>
   </div>
 </div>
