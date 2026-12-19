@@ -1,5 +1,5 @@
 import { Component, OnInit } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { onQuickCreate } from '../../shared/utils/quick-create';
 import { FormsModule } from '@angular/forms';
 import { Contract } from '../../shared/model/contract.model';
@@ -16,11 +16,12 @@ import Swal from 'sweetalert2';
 import { OnpremInstallerService } from '../../shared/services/contracts/onprem-installer.service';
 import { canOfferInstaller, openInstallerDialog } from './onprem-installer-dialog';
 import { openTrialLicenseDialog } from './onprem-trial-dialog';
+import { OnpremRequestsPanelComponent } from './onprem-requests-panel/onprem-requests-panel.component';
 
 @Component({
   selector: 'app-contracts',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule, AddContractComponent, CurrencyFormatPipe, TranslatePipe, CyclonAssistantComponent],
+  imports: [CommonModule, RouterLink, FormsModule, AddContractComponent, CurrencyFormatPipe, TranslatePipe, CyclonAssistantComponent, OnpremRequestsPanelComponent],
   templateUrl: './contracts.component.html',
   styleUrl: './contracts.component.css',
 })
@@ -56,14 +57,30 @@ export class ContractsComponent implements OnInit {
     private translationService: TranslationService,
     private packageService: PackageService,
     private onpremInstallers: OnpremInstallerService,
+    private route: ActivatedRoute,
   ) {}
+
+  /** Solicitudes de «InOut en mi servidor»: panel y cuántas esperan el instalador. */
+  showOnpremRequests = false;
+  onpremPending = 0;
+
+  toggleOnpremRequests(): void {
+    this.showOnpremRequests = !this.showOnpremRequests;
+  }
+
+  private loadOnpremCounts(): void {
+    this.onpremInstallers.requestCounts().subscribe({
+      next: (c) => (this.onpremPending = c.pending),
+      error: () => (this.onpremPending = 0),
+    });
+  }
 
   /** InOut en sitio: el botón "Descargar instalador" solo aparece en contratos de InOut activos. */
   readonly canOfferInstaller = canOfferInstaller;
 
   /** InOut en sitio: licencia de prueba de 30 días para un cliente nuevo (aún sin contrato). */
   openTrialLicense() {
-    openTrialLicenseDialog(this.onpremInstallers);
+    openTrialLicenseDialog(this.onpremInstallers).then((done) => done && this.loadOnpremCounts());
   }
 
   viewAndDownloadInstaller() {
@@ -74,6 +91,9 @@ export class ContractsComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadContracts();
+    this.loadOnpremCounts();
+    // Desde el panel de inicio (alerta «Solicitudes de InOut en sitio»)
+    if (this.route.snapshot.queryParamMap.get('solicitudes')) this.showOnpremRequests = true;
   }
 
   /** "30 mar 2026" (las fechas llegan como AAAA-MM-DD). */

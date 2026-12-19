@@ -3,7 +3,7 @@
  * con un aviso sonoro corto. Funciones puras + el sonido (WebAudio, sin
  * archivos). Mismo criterio que FactoNet (shared/utils/news-bubbles.ts).
  */
-export type NewsKind = 'contract' | 'invoice' | 'payment' | 'user';
+export type NewsKind = 'contract' | 'invoice' | 'payment' | 'user' | 'onprem';
 
 export interface NewsBubble {
   id: string;
@@ -20,6 +20,7 @@ export function newKeys<T extends string | number>(previous: Set<T> | null, curr
 
 const GROUPED: Record<NewsKind, string> = {
   contract: 'contratos nuevos', invoice: 'facturas nuevas', payment: 'pagos nuevos', user: 'registros nuevos',
+  onprem: 'solicitudes de InOut en sitio',
 };
 
 /** Una burbuja por novedad hasta `max`; si son más, una sola que las agrupa. */
@@ -37,6 +38,7 @@ const NOTES: Record<NewsKind, number[]> = {
   payment: [659, 880, 1319], // mi → la → mi: "cha-ching"
   invoice: [659, 988],
   user: [523, 784],
+  onprem: [587, 880, 1175], // re → la → re: alguien quiere InOut en su servidor
 };
 
 let audio: AudioContext | null = null;

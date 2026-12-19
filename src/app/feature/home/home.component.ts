@@ -15,7 +15,7 @@ const REFRESH_MS = 30_000;
 /** Cada cuánto se revisa el token, aunque la pestaña esté oculta. */
 const KEEPALIVE_MS = 60_000;
 const SOUND_KEY = 'authoriza_dash_sound';
-const NEWS_ROUTES: Record<NewsKind, string> = { contract: '/contracts', invoice: '/contracts', payment: '/contracts', user: '/users' };
+const NEWS_ROUTES: Record<NewsKind, string> = { contract: '/contracts', invoice: '/contracts', payment: '/contracts', user: '/users', onprem: '/contracts' };
 
 interface AttentionItem {
   icon: string;
@@ -24,6 +24,8 @@ interface AttentionItem {
   label: string;
   detail: string;
   link: string;
+  /** Parámetros de la ruta (p. ej. abrir las solicitudes de InOut en sitio). */
+  query?: Record<string, string>;
 }
 
 /**
@@ -56,7 +58,7 @@ export class HomeComponent implements OnInit, OnDestroy {
   /** Burbujas de novedades (contrato, factura, pago o registro nuevo) y su sonido. */
   bubbles: NewsBubble[] = [];
   soundOn = true;
-  private seen: Record<NewsKind, Set<string> | null> = { contract: null, invoice: null, payment: null, user: null };
+  private seen: Record<NewsKind, Set<string> | null> = { contract: null, invoice: null, payment: null, user: null, onprem: null };
 
   revenueChart: any;
   signupsChart: any;
@@ -225,6 +227,15 @@ export class HomeComponent implements OnInit, OnDestroy {
       items.push({ icon: 'receipt', tone: 'info', count: ei.length, label: 'Solicitudes de facturación electrónica',
         detail: listos ? `${listos} con datos y numeración listos` : 'Negocios esperando la activación', link: '/contracts' });
     }
+    const op = o.alerts.onpremRequests || [];
+    if (op.length) {
+      const sinInstalador = op.filter((r) => r.status === 'PENDING').length;
+      const esperanCodigo = op.length - sinInstalador;
+      const oldest = Math.max(...op.map((r) => r.daysWaiting || 0));
+      items.push({ icon: 'hdd-network', tone: sinInstalador ? 'warning' : 'info', count: op.length, label: 'Solicitudes de InOut en sitio',
+        detail: [sinInstalador && `${sinInstalador} por enviar instalador`, esperanCodigo && `${esperanCodigo} esperando el código`, oldest > 0 && `la más antigua de hace ${oldest} día(s)`].filter(Boolean).join(' · '),
+        link: '/contracts', query: { solicitudes: '1' } });
+    }
     if (o.users.unconfirmed) items.push({ icon: 'person-exclamation', tone: 'info', count: o.users.unconfirmed, label: 'Usuarios sin confirmar', detail: 'No han verificado su correo', link: '/users' });
     return items;
   }
@@ -340,6 +351,7 @@ export class HomeComponent implements OnInit, OnDestroy {
       })),
       ...bubblesFor('invoice', take('invoice', n.invoices, (i) => String(i.id)), (i) => ({ title: 'Nueva factura', detail: `${i.code} · ${i.client} · ${this.money(i.value)}` })),
       ...bubblesFor('user', take('user', n.users, (u) => u.id), (u) => ({ title: 'Nuevo registro', detail: u.name })),
+      ...bubblesFor('onprem', take('onprem', n.onpremRequests || [], (r) => r.id), (r) => ({ title: 'Quiere InOut en su servidor', detail: `${r.client} · envíale el instalador` })),
     ];
     if (!fresh.length) return;
     this.bubbles = [...fresh, ...this.bubbles].slice(0, 5);
@@ -358,7 +370,8 @@ export class HomeComponent implements OnInit, OnDestroy {
   }
 
   newsRoute = (b: NewsBubble) => NEWS_ROUTES[b.kind];
-  newsIcon = (b: NewsBubble) => ({ contract: '📝', invoice: '🧾', payment: '💰', user: '👤' })[b.kind];
+  newsQuery = (b: NewsBubble) => (b.kind === 'onprem' ? { solicitudes: '1' } : null);
+  newsIcon = (b: NewsBubble) => ({ contract: '📝', invoice: '🧾', payment: '💰', user: '👤', onprem: '🖥️' })[b.kind];
   trackByBubble = (_: number, b: NewsBubble) => b.id;
 
   /** Solo se reemplaza la gráfica si cambiaron sus datos (evita parpadeos cada 30 s). */
