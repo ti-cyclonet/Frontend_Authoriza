@@ -6,7 +6,7 @@ import { RouterLink } from '@angular/router';
 import Swal from 'sweetalert2';
 import { environment } from '../../../environments/environment';
 
-interface CatalogItem { application: string; concept: string; label: string; plans: string[] }
+interface CatalogItem { application: string; concept: string; label: string; plans: string[]; monthlyCap?: boolean }
 
 interface Tier {
   planKey: string; minAmount: number; maxAmount: number | null; ratePercent: number;
@@ -15,12 +15,13 @@ interface Tier {
 
 interface Scheme {
   id: string; application: string; concept: string; name: string; validFrom: string; validTo: string | null;
-  billingThreshold: number; packageId: string | null; notes: string | null; createdBy: string | null;
+  billingThreshold: number; monthlyCap?: number | null; packageId: string | null; notes: string | null; createdBy: string | null;
   state: 'VIGENTE' | 'FUTURO' | 'HISTORICO'; editable: boolean; tiers: Tier[];
 }
 
 interface SchemeForm {
   id?: string; name: string; validFrom: string; validTo: string; billingThreshold: number;
+  monthlyCap: number | null;
   packageId: string | null; notes: string; tiers: Tier[];
 }
 
@@ -119,6 +120,9 @@ const ESTADOS: Record<string, string> = { VIGENTE: 'Vigente', FUTURO: 'Programad
                 <label>Umbral mensual para facturar
                   <input class="form-control form-control-sm" type="number" min="0" name="billingThreshold" [(ngModel)]="form.billingThreshold">
                 </label>
+                <label *ngIf="tab.monthlyCap">Tope mensual por técnico <small>(vacío = sin tope)</small>
+                  <input class="form-control form-control-sm" type="number" min="1" name="monthlyCap" [(ngModel)]="form.monthlyCap" placeholder="Sin tope">
+                </label>
                 <label class="cm-wide">Notas <small>(opcional)</small>
                   <input class="form-control form-control-sm" name="notes" [(ngModel)]="form.notes" maxlength="500">
                 </label>
@@ -163,6 +167,7 @@ const ESTADOS: Record<string, string> = { VIGENTE: 'Vigente', FUTURO: 'Programad
                   <span class="cm-st" [ngClass]="'st-' + s.state">{{ estados[s.state] }}</span>
                   <div class="cm-meta">
                     {{ s.validFrom }} → {{ s.validTo || 'sin fin' }} · Umbral {{ money(s.billingThreshold) }}
+                    <ng-container *ngIf="tab.monthlyCap"> · {{ s.monthlyCap ? 'Tope ' + money(s.monthlyCap) + ' al mes por técnico' : 'Sin tope mensual' }}</ng-container>
                     <ng-container *ngIf="s.createdBy"> · {{ s.createdBy }}</ng-container>
                   </div>
                   <div class="cm-meta" *ngIf="s.notes">{{ s.notes }}</div>
@@ -285,6 +290,7 @@ export class ComisionesComponent implements OnInit {
       validFrom,
       validTo: '',
       billingThreshold: base?.billingThreshold ?? 0,
+      monthlyCap: base?.monthlyCap ?? null,
       packageId: base?.packageId ?? null,
       notes: '',
       // Solo los tramos de los planes vigentes de la app (Shotra ya no tiene PRO).
@@ -297,6 +303,7 @@ export class ComisionesComponent implements OnInit {
   editar(s: Scheme): void {
     this.form = {
       id: s.id, name: s.name, validFrom: s.validFrom, validTo: s.validTo || '', billingThreshold: s.billingThreshold,
+      monthlyCap: s.monthlyCap ?? null,
       packageId: s.packageId, notes: s.notes || '', tiers: s.tiers.map((t) => ({ ...t })),
     };
   }
@@ -312,12 +319,14 @@ export class ComisionesComponent implements OnInit {
       maxAmount: (t.maxAmount as any) === '' ? null : t.maxAmount,
       maxFee: (t.maxFee as any) === '' ? null : t.maxFee,
     }));
+    // Solo las apps con tope lo envían (Authoriza lo rechaza en las demás).
+    const cap = this.tab.monthlyCap ? { monthlyCap: f.monthlyCap || null } : {};
     this.saving = true;
     const req = f.id
-      ? this.http.patch<Scheme>(`${this.url}/${f.id}`, { name: f.name, billingThreshold: f.billingThreshold, notes: f.notes, tiers })
+      ? this.http.patch<Scheme>(`${this.url}/${f.id}`, { name: f.name, billingThreshold: f.billingThreshold, ...cap, notes: f.notes, tiers })
       : this.http.post<Scheme>(this.url, {
           application: this.tab.application, concept: this.tab.concept, name: f.name, validFrom: f.validFrom,
-          validTo: f.validTo || null, billingThreshold: f.billingThreshold, packageId: f.packageId, notes: f.notes, tiers,
+          validTo: f.validTo || null, billingThreshold: f.billingThreshold, ...cap, packageId: f.packageId, notes: f.notes, tiers,
         });
     req.subscribe({
       next: () => { this.saving = false; this.form = null; this.load(); this.simular(); },
