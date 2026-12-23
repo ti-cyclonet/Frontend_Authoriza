@@ -291,6 +291,8 @@ export class HomeComponent implements OnInit, OnDestroy {
     { match: 'facto', icon: 'cash-coin', color: '#2563eb' },
     { match: 'shotra', icon: 'bicycle', color: '#991b1b' },
     { match: 'kiri', icon: 'wallet2', color: '#166534' },
+    { match: 'magenta', icon: 'tools', color: '#db2777' },
+    { match: 'kotiza', icon: 'calculator', color: '#0d9488' },
     { match: 'aidcash', icon: 'wallet2', color: '#166534' },
   ];
 

@@ -72,7 +72,7 @@
 
 .pc-aws { border-top-color: #f59e0b; }
 .pc-cloudinary { border-top-color: #2563eb; }
-.pc-belvo { border-top-color: #166534; }
+.pc-gemini { border-top-color: #7c3aed; }
 .pc-card.pc-alert { background: #fef2f2; border-color: #fecaca; }
 
 .pc-card-head { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.5rem; }
@@ -92,8 +92,8 @@
 .pc-aws .pc-icon svg { fill: #b45309; }
 .pc-cloudinary .pc-icon { background: #dbeafe; }
 .pc-cloudinary .pc-icon svg { fill: #1d4ed8; }
-.pc-belvo .pc-icon { background: #dcfce7; }
-.pc-belvo .pc-icon svg { fill: #166534; }
+.pc-gemini .pc-icon { background: #ede9fe; }
+.pc-gemini .pc-icon svg { fill: #6d28d9; }
 
 .pc-card-title { display: flex; flex-direction: column; line-height: 1.2; }
 
@@ -172,6 +172,8 @@
 .pc-app-dot.app-factonet { background: #2563eb; }
 .pc-app-dot.app-shotra { background: #991b1b; }
 .pc-app-dot.app-kiri { background: #166534; }
+.pc-app-dot.app-magenta { background: #db2777; }
+.pc-app-dot.app-kotiza { background: #0d9488; }
 .pc-app-foot { margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid #f3f4f6; }
 .pc-margin { font-weight: 600; color: #15803d; }
 .pc-margin.neg { color: #b91c1c; }
