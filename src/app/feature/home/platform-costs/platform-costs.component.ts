@@ -1,10 +1,13 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import {
   PlatformCostSettings, PlatformCostsDashboard, PlatformCostsService,
 } from '../../../shared/services/platform-costs/platform-costs.service';
+
+/** Cada cuánto se vuelven a leer los indicadores con el panel abierto. */
+const REFRESH_MS = 5 * 60_000;
 
 /** Indicadores de consumo y costos de plataformas externas (solo adminAuthoriza). */
 @Component({
@@ -14,9 +17,9 @@ import {
   templateUrl: './platform-costs.component.html',
   styleUrl: './platform-costs.component.css',
 })
-export class PlatformCostsComponent implements OnInit {
-  readonly applications = ['Authoriza', 'Inout', 'FactoNet', 'Shotra', 'Kiri'];
-  readonly platformNames = ['AWS', 'CLOUDINARY', 'BELVO'];
+export class PlatformCostsComponent implements OnInit, OnDestroy {
+  readonly applications = ['Authoriza', 'Inout', 'FactoNet', 'Shotra', 'Kiri', 'Magenta', 'Kotiza'];
+  readonly platformNames = ['AWS', 'CLOUDINARY', 'GEMINI'];
 
   data: PlatformCostsDashboard | null = null;
   settings: PlatformCostSettings | null = null;
@@ -27,18 +30,41 @@ export class PlatformCostsComponent implements OnInit {
   showSettings = false;
   error: string | null = null;
   message: string | null = null;
+  updatedAt: Date | null = null;
+  private timer: ReturnType<typeof setInterval> | null = null;
 
   constructor(private service: PlatformCostsService) {}
 
   ngOnInit() {
     this.load();
+    this.timer = setInterval(() => this.refresh(), REFRESH_MS);
+  }
+
+  ngOnDestroy() {
+    if (this.timer) clearInterval(this.timer);
+  }
+
+  /** Al volver a la pestaña, si los datos ya tienen más de un minuto. */
+  @HostListener('document:visibilitychange')
+  onVisible() {
+    if (!this.updatedAt || Date.now() - this.updatedAt.getTime() > 60_000) this.refresh();
+  }
+
+  /** Relee sin mostrar "cargando"; si falla, se quedan los últimos datos. */
+  private refresh() {
+    if (document.hidden || this.loading || this.syncing) return;
+    const month = this.month;
+    this.service.dashboard(month).subscribe({
+      next: (d) => { if (month === this.month && !this.loading) { this.data = d; this.updatedAt = new Date(); } },
+      error: () => {},
+    });
   }
 
   load() {
     this.loading = true;
     this.error = null;
     this.service.dashboard(this.month).subscribe({
-      next: (d) => { this.data = d; this.loading = false; },
+      next: (d) => { this.data = d; this.updatedAt = new Date(); this.loading = false; },
       error: (e) => { this.error = e?.error?.message || 'No se pudieron cargar los costos de plataformas.'; this.loading = false; },
     });
   }
@@ -110,11 +136,11 @@ export class PlatformCostsComponent implements OnInit {
   }
 
   platformLabel(p: string): string {
-    return p === 'AWS' ? 'Amazon Web Services' : p === 'CLOUDINARY' ? 'Cloudinary' : p === 'BELVO' ? 'Belvo' : p;
+    return p === 'AWS' ? 'Amazon Web Services' : p === 'CLOUDINARY' ? 'Cloudinary' : p === 'GEMINI' ? 'Google Gemini' : p;
   }
 
   platformIcon(p: string): string {
-    return p === 'AWS' ? 'cloud-fill' : p === 'CLOUDINARY' ? 'images' : 'bank';
+    return p === 'AWS' ? 'cloud-fill' : p === 'CLOUDINARY' ? 'images' : 'stars';
   }
 
   barWidth(pct: number | null | undefined): number {
