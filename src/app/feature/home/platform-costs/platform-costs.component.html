@@ -95,6 +95,7 @@
       <div class="pc-kpi">
         <span class="pc-kpi-label">{{ 'pc.revenue' | translate }}</span>
         <span class="pc-kpi-value">{{ cop(data.totals.revenueCop) }}</span>
+        <span class="pc-kpi-sub">{{ 'pc.collected' | translate }}: {{ cop(data.totals.collectedCop) }}</span>
         <span class="pc-kpi-sub">{{ 'pc.margin' | translate }}: {{ cop(data.totals.revenueCop - data.totals.costCop) }}</span>
       </div>
     </div>
@@ -128,6 +129,12 @@
           <div class="pc-bar"><div class="pc-bar-fill" [style.width.%]="barWidth(data.cloudinary.usedPercent)" [class.warn]="data.cloudinary.usedPercent >= 80"></div></div>
         </div>
 
+        <ng-container *ngIf="p.platform === 'GEMINI'">
+          <div class="pc-card-row"><span>{{ 'pc.aiCalls' | translate }}</span><span>{{ int(data.usage.aiCalls) }}</span></div>
+          <div class="pc-card-row"><span>{{ 'pc.aiTokens' | translate }}</span><span>{{ int(data.usage.aiTokens) }}</span></div>
+          <small *ngIf="p.withoutRate" class="pc-hint">{{ 'pc.aiNoRate' | translate }}</small>
+        </ng-container>
+
         <ng-container *ngIf="p.platform === 'AWS' && !p.estimated">
           <div class="pc-card-row"><span>{{ 'pc.awsTagged' | translate }}</span><span>{{ usd(p.taggedUsd || 0) }}</span></div>
           <div class="pc-card-row"><span>{{ 'pc.awsShared' | translate }}</span><span>{{ usd(p.sharedUsd || 0) }}</span></div>
@@ -143,7 +150,7 @@
       <div class="pc-usage-item"><svg viewBox="0 0 16 16"><use xlink:href="./assets/icons/bootstrap-icons.svg#envelope-fill"/></svg><strong>{{ int(data.usage.emails) }}</strong><span>{{ 'pc.emails' | translate }}</span></div>
       <div class="pc-usage-item"><svg viewBox="0 0 16 16"><use xlink:href="./assets/icons/bootstrap-icons.svg#cloud-upload-fill"/></svg><strong>{{ int(data.usage.uploads) }}</strong><span>{{ 'pc.uploads' | translate }}</span></div>
       <div class="pc-usage-item"><svg viewBox="0 0 16 16"><use xlink:href="./assets/icons/bootstrap-icons.svg#hdd-fill"/></svg><strong>{{ mb(data.usage.uploadBytes) }}</strong><span>{{ 'pc.uploaded' | translate }}</span></div>
-      <div class="pc-usage-item"><svg viewBox="0 0 16 16"><use xlink:href="./assets/icons/bootstrap-icons.svg#bank2"/></svg><strong>{{ int(data.usage.belvoCalls) }}</strong><span>{{ 'pc.belvoCalls' | translate }}</span></div>
+      <div class="pc-usage-item"><svg viewBox="0 0 16 16"><use xlink:href="./assets/icons/bootstrap-icons.svg#stars"/></svg><strong>{{ int(data.usage.aiCalls) }}</strong><span>{{ 'pc.aiUsage' | translate }}</span></div>
     </div>
 
     <!-- ═════ Por aplicación ═════ -->
@@ -162,10 +169,11 @@
         </div>
         <div class="pc-card-row"><span>SES</span><span>{{ usd(a.sesUsd) }}</span></div>
         <div class="pc-card-row"><span>Cloudinary</span><span>{{ usd(a.cloudinaryUsd) }}</span></div>
-        <div class="pc-card-row" *ngIf="a.belvoUsd > 0 || a.application === 'Kiri'"><span>Belvo</span><span>{{ usd(a.belvoUsd) }}</span></div>
+        <div class="pc-card-row" *ngIf="a.aiUsd > 0 || a.aiCalls > 0"><span>Gemini</span><span>{{ usd(a.aiUsd) }}</span></div>
         <div class="pc-app-foot">
           <div class="pc-card-row"><span>{{ 'pc.cost' | translate }}</span><span>{{ cop(a.costCop) }}</span></div>
           <div class="pc-card-row"><span>{{ 'pc.revenue' | translate }}</span><span>{{ cop(a.revenueCop) }}</span></div>
+          <div class="pc-card-row"><span>{{ 'pc.collected' | translate }}</span><span>{{ cop(a.collectedCop) }}</span></div>
           <div class="pc-card-row pc-margin" [class.neg]="a.marginCop < 0">
             <span>{{ 'pc.margin' | translate }}</span>
             <span>{{ cop(a.marginCop) }}<ng-container *ngIf="a.marginPct !== null"> ({{ a.marginPct }} %)</ng-container></span>
@@ -179,13 +187,14 @@
     <div class="table-responsive" *ngIf="data.topTenants.length; else noTenants">
       <table class="table table-sm pc-table">
         <thead>
-          <tr><th>{{ 'pc.client' | translate }}</th><th class="text-end">{{ 'pc.cost' | translate }}</th><th class="text-end">{{ 'pc.revenue' | translate }}</th><th class="text-end">{{ 'pc.margin' | translate }}</th></tr>
+          <tr><th>{{ 'pc.client' | translate }}</th><th class="text-end">{{ 'pc.cost' | translate }}</th><th class="text-end">{{ 'pc.revenue' | translate }}</th><th class="text-end">{{ 'pc.collected' | translate }}</th><th class="text-end">{{ 'pc.margin' | translate }}</th></tr>
         </thead>
         <tbody>
           <tr *ngFor="let t of data.topTenants">
             <td>{{ t.name }}</td>
             <td class="text-end">{{ usd(t.costUsd, 4) }}<br /><small>{{ cop(t.costCop) }}</small></td>
             <td class="text-end">{{ cop(t.revenueCop) }}</td>
+            <td class="text-end">{{ cop(t.collectedCop) }}</td>
             <td class="text-end" [class.text-danger]="t.marginCop < 0">{{ cop(t.marginCop) }}</td>
           </tr>
         </tbody>
@@ -196,7 +205,7 @@
     <!-- ═════ Fuentes ═════ -->
     <div class="pc-sources">
       <span>
-        AWS Cost Explorer ({{ 'pc.awsWeekly' | translate }}):
+        AWS Cost Explorer ({{ 'pc.awsDaily' | translate }}):
         <ng-container *ngIf="!data.sources.aws.configured">{{ 'pc.notConfigured' | translate }}</ng-container>
         <ng-container *ngIf="data.sources.aws.configured">{{ data.sources.aws.lastSync ? (data.sources.aws.lastSync | date:'dd/MM/yyyy HH:mm') : ('pc.neverSynced' | translate) }}</ng-container>
         <span *ngIf="data.sources.aws.error" class="text-danger"> · {{ data.sources.aws.error }}</span>
@@ -206,7 +215,12 @@
         Cloudinary: {{ data.sources.cloudinary.lastSync ? (data.sources.cloudinary.lastSync | date:'dd/MM/yyyy HH:mm') : ('pc.neverSynced' | translate) }}
         <span *ngIf="data.sources.cloudinary.error" class="text-danger"> · {{ data.sources.cloudinary.error }}</span>
       </span>
-      <span>1 USD = {{ cop(data.usdToCop) }}</span>
+      <span>
+        1 USD = {{ cop(data.usdToCop) }}
+        <ng-container *ngIf="data.exchange?.source === 'TRM'"> · {{ 'pc.trm' | translate }} {{ data.exchange!.date | date:'dd/MM/yyyy' }}</ng-container>
+        <ng-container *ngIf="data.exchange?.source === 'manual'"> · {{ 'pc.manualRate' | translate }}</ng-container>
+      </span>
+      <span *ngIf="updatedAt">{{ 'pc.updatedAt' | translate }} {{ updatedAt | date:'HH:mm' }}</span>
     </div>
   </ng-container>
 </section>

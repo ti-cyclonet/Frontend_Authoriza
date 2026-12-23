@@ -15,7 +15,7 @@ export interface PlatformCostSettings {
 }
 
 export interface PlatformCostCard {
-  platform: 'AWS' | 'CLOUDINARY' | 'BELVO';
+  platform: 'AWS' | 'CLOUDINARY' | 'GEMINI';
   costUsd: number;
   costCop: number;
   previousUsd: number;
@@ -29,6 +29,8 @@ export interface PlatformCostCard {
   taggedUsd?: number;
   sharedUsd?: number;
   credits?: number;
+  /** Gemini: se mide el consumo, pero aún no hay tarifa para estimar su costo. */
+  withoutRate?: boolean;
 }
 
 export interface PlatformCostsDashboard {
@@ -37,14 +39,15 @@ export interface PlatformCostsDashboard {
   daysElapsed: number;
   daysInMonth: number;
   usdToCop: number;
-  totals: { costUsd: number; costCop: number; previousUsd: number; projectedUsd: number; revenueCop: number };
+  exchange?: { value: number; source: 'TRM' | 'manual'; date: string | null };
+  totals: { costUsd: number; costCop: number; previousUsd: number; projectedUsd: number; revenueCop: number; collectedCop: number };
   platforms: PlatformCostCard[];
   byApplication: {
-    application: string; awsUsd: number; awsDirectUsd: number; awsSharedUsd: number; sesUsd: number; cloudinaryUsd: number; belvoUsd: number; totalUsd: number;
-    costCop: number; revenueCop: number; marginCop: number; marginPct: number | null;
+    application: string; awsUsd: number; awsDirectUsd: number; awsSharedUsd: number; sesUsd: number; cloudinaryUsd: number; aiUsd: number; aiCalls: number; totalUsd: number;
+    costCop: number; revenueCop: number; collectedCop: number; marginCop: number; marginPct: number | null;
   }[];
-  topTenants: { tenantId: string; name: string; costUsd: number; costCop: number; revenueCop: number; marginCop: number }[];
-  usage: { emails: number; uploads: number; uploadBytes: number; belvoCalls: number };
+  topTenants: { tenantId: string; name: string; costUsd: number; costCop: number; revenueCop: number; collectedCop: number; marginCop: number }[];
+  usage: { emails: number; uploads: number; uploadBytes: number; aiCalls: number; aiTokens: number };
   cloudinary: { creditsUsed: number; creditsLimit: number; usedPercent: number; plan: string | null } | null;
   sources: {
     aws: { configured: boolean; appTag: string; lastSync: string | null; error: string | null };
