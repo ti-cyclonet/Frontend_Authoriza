@@ -189,7 +189,8 @@ export class PlatformCostsComponent implements OnInit, OnDestroy {
   mb(bytes: number): string {
     const mb = (Number(bytes) || 0) / 1048576;
     if (mb > 0 && mb < 0.1) return `${Math.max(1, Math.round(mb * 1024))} KB`;
-    return mb >= 1024 ? `${(mb / 1024).toFixed(2)} GB` : `${mb.toFixed(1)} MB`;
+    const f = (v: number, d: number) => v.toLocaleString('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d });
+    return mb >= 1024 ? `${f(mb / 1024, 2)} GB` : `${f(mb, 1)} MB`;
   }
 
   variation(current: number, previous: number): number | null {
