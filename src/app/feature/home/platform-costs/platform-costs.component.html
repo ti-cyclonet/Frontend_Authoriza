@@ -182,23 +182,95 @@
       </div>
     </div>
 
-    <!-- ═════ Clientes con mayor consumo ═════ -->
-    <h5 class="pc-block-title">{{ 'pc.topTenants' | translate }}</h5>
-    <div class="table-responsive" *ngIf="data.topTenants.length; else noTenants">
-      <table class="table table-sm pc-table">
-        <thead>
-          <tr><th>{{ 'pc.client' | translate }}</th><th class="text-end">{{ 'pc.cost' | translate }}</th><th class="text-end">{{ 'pc.revenue' | translate }}</th><th class="text-end">{{ 'pc.collected' | translate }}</th><th class="text-end">{{ 'pc.margin' | translate }}</th></tr>
-        </thead>
-        <tbody>
-          <tr *ngFor="let t of data.topTenants">
-            <td>{{ t.name }}</td>
-            <td class="text-end">{{ usd(t.costUsd, 4) }}<br /><small>{{ cop(t.costCop) }}</small></td>
-            <td class="text-end">{{ cop(t.revenueCop) }}</td>
-            <td class="text-end">{{ cop(t.collectedCop) }}</td>
-            <td class="text-end" [class.text-danger]="t.marginCop < 0">{{ cop(t.marginCop) }}</td>
-          </tr>
-        </tbody>
-      </table>
+    <!-- ═════ Clientes: consumo y facturación ═════ -->
+    <div class="pc-clients-head">
+      <h5 class="pc-block-title">{{ 'pc.topTenants' | translate }}</h5>
+      <div class="pc-tabs" role="group" [attr.aria-label]="'pc.measure' | translate" *ngIf="data.topTenants.length">
+        <button type="button" *ngFor="let m of measures" [class.active]="m === measure" [attr.aria-pressed]="m === measure" (click)="measure = m">
+          {{ 'pc.m.' + m | translate }}
+        </button>
+      </div>
+    </div>
+
+    <div class="pc-clients" *ngIf="data.topTenants.length; else noTenants">
+      <!-- Gráfica -->
+      <div class="pc-chart">
+        <div class="pc-chart-head">
+          <span>{{ 'pc.md.' + measure | translate }}</span>
+          <span class="pc-legend" *ngIf="measure === 'billing'">
+            <span><i class="pc-key"></i>{{ 'pc.revenue' | translate }}</span>
+            <span><i class="pc-key pc-key-2"></i>{{ 'pc.collected' | translate }}</span>
+          </span>
+        </div>
+        <p class="pc-muted" *ngIf="!chartClients.length">{{ 'pc.noMeasure' | translate }}</p>
+        <div class="pc-hbar" *ngFor="let t of chartClients; trackBy: trackClient" tabindex="0"
+             [class.on]="hovered === t.tenantId"
+             (mouseenter)="hovered = t.tenantId" (mouseleave)="hovered = null" (focus)="hovered = t.tenantId" (blur)="hovered = null">
+          <span class="pc-hbar-name" [title]="t.name">{{ t.name }}</span>
+          <span class="pc-hbar-plot">
+            <span class="pc-hbar-line" *ngFor="let b of bars(t)">
+              <i class="pc-hbar-fill" [class.pc-key-2]="b.second" [style.--w]="b.ratio"></i>
+              <span class="pc-hbar-value">{{ b.label }}</span>
+            </span>
+          </span>
+          <div class="pc-tip" role="tooltip" *ngIf="hovered === t.tenantId">
+            <strong>{{ t.name }}</strong>
+            <ng-container *ngIf="measure === 'billing'; else usageTip">
+              <div><b>{{ cop(t.revenueCop) }}</b> {{ 'pc.revenue' | translate }}</div>
+              <div><b>{{ cop(t.collectedCop) }}</b> {{ 'pc.collected' | translate }}</div>
+              <div><b>{{ cop(t.pendingCop) }}</b> {{ 'pc.pending' | translate }} ({{ int(t.pendingInvoices) }} {{ 'pc.invoices' | translate }})</div>
+            </ng-container>
+            <ng-template #usageTip>
+              <div><b>{{ usdSmall(t.sesUsd) }}</b> SES · {{ int(t.emails) }} {{ 'pc.emails' | translate }}</div>
+              <div><b>{{ usdSmall(t.cloudinaryUsd) }}</b> Cloudinary · {{ int(t.uploads) }} {{ 'pc.uploads' | translate }} ({{ mb(t.uploadBytes) }})</div>
+              <div><b>{{ usdSmall(t.aiUsd) }}</b> Gemini · {{ int(t.aiCalls) }} {{ 'pc.aiUsage' | translate }}</div>
+              <div class="pc-tip-foot"><b>{{ usdSmall(t.previousUsd) }}</b> {{ 'pc.costPrevious' | translate }}</div>
+            </ng-template>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabla -->
+      <div class="pc-ctable-wrap">
+        <table class="pc-ctable">
+          <thead>
+            <tr>
+              <th>{{ 'pc.client' | translate }}</th>
+              <th>{{ 'pc.m.emails' | translate }}</th>
+              <th>{{ 'pc.m.files' | translate }}</th>
+              <th>{{ 'pc.m.ai' | translate }}</th>
+              <th>{{ 'pc.cost' | translate }}</th>
+              <th>{{ 'pc.revenue' | translate }}</th>
+              <th>{{ 'pc.collected' | translate }}</th>
+              <th [title]="'pc.pendingHint' | translate">{{ 'pc.pending' | translate }}</th>
+              <th>{{ 'pc.margin' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let t of visibleClients; trackBy: trackClient" [class.on]="hovered === t.tenantId">
+              <td>
+                <span class="pc-cname" [title]="t.name">{{ t.name }}</span>
+                <span class="pc-capps" *ngIf="t.applications?.length">
+                  <span *ngFor="let a of t.applications"><i class="pc-app-dot" [ngClass]="appClass(a)"></i>{{ a }}</span>
+                </span>
+              </td>
+              <td [class.zero]="!t.emails">{{ int(t.emails) }}</td>
+              <td [class.zero]="!t.uploads && !t.uploadBytes">{{ int(t.uploads) }}<small *ngIf="t.uploadBytes"> · {{ mb(t.uploadBytes) }}</small></td>
+              <td [class.zero]="!t.aiCalls">{{ int(t.aiCalls) }}</td>
+              <td [class.zero]="!t.costUsd" [title]="cop(t.costCop)">{{ usdSmall(t.costUsd) }}</td>
+              <td [class.zero]="!t.revenueCop">{{ cop(t.revenueCop) }}</td>
+              <td [class.zero]="!t.collectedCop">{{ cop(t.collectedCop) }}</td>
+              <td [class.zero]="!t.pendingCop">
+                <span [class.pc-pending]="t.pendingCop > 0" [title]="int(t.pendingInvoices) + ' ' + ('pc.invoices' | translate)">{{ cop(t.pendingCop) }}</span>
+              </td>
+              <td class="pc-margin" [class.neg]="t.marginCop < 0" [class.zero]="!t.marginCop">{{ cop(t.marginCop) }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <button type="button" class="pc-more" *ngIf="data.topTenants.length > maxClients" (click)="showAll = !showAll">
+          {{ (showAll ? 'pc.showLess' : 'pc.showAll') | translate }}<ng-container *ngIf="!showAll"> ({{ data.topTenants.length }})</ng-container>
+        </button>
+      </div>
     </div>
     <ng-template #noTenants><p class="pc-muted">{{ 'pc.noTenants' | translate }}</p></ng-template>
 
