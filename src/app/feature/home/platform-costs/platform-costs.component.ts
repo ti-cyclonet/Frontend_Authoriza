@@ -3,11 +3,14 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import {
-  PlatformCostSettings, PlatformCostsDashboard, PlatformCostsService,
+  ClientUsage, PlatformCostSettings, PlatformCostsDashboard, PlatformCostsService,
 } from '../../../shared/services/platform-costs/platform-costs.service';
 
 /** Cada cuánto se vuelven a leer los indicadores con el panel abierto. */
 const REFRESH_MS = 5 * 60_000;
+
+/** Medida que ordena la sección de clientes y se dibuja en su gráfica. */
+type ClientMeasure = 'cost' | 'emails' | 'files' | 'ai' | 'billing';
 
 /** Indicadores de consumo y costos de plataformas externas (solo adminAuthoriza). */
 @Component({
@@ -31,6 +34,12 @@ export class PlatformCostsComponent implements OnInit, OnDestroy {
   error: string | null = null;
   message: string | null = null;
   updatedAt: Date | null = null;
+
+  readonly measures: ClientMeasure[] = ['cost', 'emails', 'files', 'ai', 'billing'];
+  readonly maxClients = 8;
+  measure: ClientMeasure = 'cost';
+  showAll = false;
+  hovered: string | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
 
   constructor(private service: PlatformCostsService) {}
@@ -111,14 +120,66 @@ export class PlatformCostsComponent implements OnInit, OnDestroy {
     });
   }
 
+  // ── Clientes ──
+
+  /** Valores de un cliente en una medida (facturación tiene dos: facturado y cobrado). */
+  private values(t: ClientUsage): number[] {
+    switch (this.measure) {
+      case 'emails': return [t.emails || 0];
+      // Por peso; los que no lo reportan quedan al final, por cantidad
+      case 'files': return [t.uploadBytes || 0];
+      case 'ai': return [t.aiCalls || 0];
+      case 'billing': return [t.revenueCop || 0, t.collectedCop || 0];
+      default: return [t.costUsd || 0];
+    }
+  }
+
+  private get sortedClients(): ClientUsage[] {
+    const key = (t: ClientUsage) => Math.max(...this.values(t));
+    return [...(this.data?.topTenants || [])].sort((a, b) =>
+      key(b) - key(a)
+      || (this.measure === 'files' ? (b.uploads || 0) - (a.uploads || 0) : 0)
+      || (this.measure === 'billing' ? (b.pendingCop || 0) - (a.pendingCop || 0) : 0)
+      || b.costUsd - a.costUsd);
+  }
+
+  get visibleClients(): ClientUsage[] {
+    const all = this.sortedClients;
+    return this.showAll ? all : all.slice(0, this.maxClients);
+  }
+
+  /** En la gráfica, solo los que tienen algo en la medida elegida. */
+  get chartClients(): ClientUsage[] {
+    return this.visibleClients.filter((t) => this.values(t).some((v) => v > 0));
+  }
+
+  bars(t: ClientUsage): { ratio: number; label: string; second: boolean }[] {
+    const max = Math.max(1e-12, ...(this.data?.topTenants || []).flatMap((c) => this.values(c)));
+    const label = (v: number) =>
+      this.measure === 'cost' ? this.usdSmall(v) : this.measure === 'files' ? this.mb(v) : this.measure === 'billing' ? this.cop(v) : this.int(v);
+    return this.values(t).map((v, i) => ({ ratio: v / max, label: label(v), second: i === 1 }));
+  }
+
+  trackClient(_: number, t: ClientUsage) {
+    return t.tenantId;
+  }
+
   // ── Formato ──
+
+  /** Costos de fracciones de centavo: más decimales solo cuando hacen falta. */
+  usdSmall(v: number | null | undefined): string {
+    const n = Number(v) || 0;
+    if (n > 0 && n < 0.0001) return '< US$ 0,0001';
+    return this.usd(n, n > 0 && n < 0.01 ? 4 : 2);
+  }
 
   usd(v: number | null | undefined, digits = 2): string {
     return 'US$ ' + (Number(v) || 0).toLocaleString('es-CO', { minimumFractionDigits: digits, maximumFractionDigits: digits });
   }
 
   cop(v: number | null | undefined): string {
-    return '$ ' + Math.round(Number(v) || 0).toLocaleString('es-CO');
+    const n = Math.round(Number(v) || 0);
+    return (n < 0 ? '−$ ' : '$ ') + Math.abs(n).toLocaleString('es-CO');
   }
 
   int(v: number | null | undefined): string {
@@ -127,7 +188,9 @@ export class PlatformCostsComponent implements OnInit, OnDestroy {
 
   mb(bytes: number): string {
     const mb = (Number(bytes) || 0) / 1048576;
-    return mb >= 1024 ? `${(mb / 1024).toFixed(2)} GB` : `${mb.toFixed(1)} MB`;
+    if (mb > 0 && mb < 0.1) return `${Math.max(1, Math.round(mb * 1024))} KB`;
+    const f = (v: number, d: number) => v.toLocaleString('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d });
+    return mb >= 1024 ? `${f(mb / 1024, 2)} GB` : `${f(mb, 1)} MB`;
   }
 
   variation(current: number, previous: number): number | null {

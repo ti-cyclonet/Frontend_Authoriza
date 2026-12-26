@@ -33,6 +33,29 @@ export interface PlatformCostCard {
   withoutRate?: boolean;
 }
 
+/** Consumo, costo y facturación de un cliente en el mes. */
+export interface ClientUsage {
+  tenantId: string;
+  name: string;
+  applications: string[];
+  costUsd: number;
+  costCop: number;
+  previousUsd: number;
+  sesUsd: number;
+  cloudinaryUsd: number;
+  aiUsd: number;
+  emails: number;
+  uploads: number;
+  uploadBytes: number;
+  aiCalls: number;
+  revenueCop: number;
+  collectedCop: number;
+  /** Facturas sin pagar a hoy, de cualquier mes. */
+  pendingCop: number;
+  pendingInvoices: number;
+  marginCop: number;
+}
+
 export interface PlatformCostsDashboard {
   month: string;
   isCurrent: boolean;
@@ -46,7 +69,7 @@ export interface PlatformCostsDashboard {
     application: string; awsUsd: number; awsDirectUsd: number; awsSharedUsd: number; sesUsd: number; cloudinaryUsd: number; aiUsd: number; aiCalls: number; totalUsd: number;
     costCop: number; revenueCop: number; collectedCop: number; marginCop: number; marginPct: number | null;
   }[];
-  topTenants: { tenantId: string; name: string; costUsd: number; costCop: number; revenueCop: number; collectedCop: number; marginCop: number }[];
+  topTenants: ClientUsage[];
   usage: { emails: number; uploads: number; uploadBytes: number; aiCalls: number; aiTokens: number };
   cloudinary: { creditsUsed: number; creditsLimit: number; usedPercent: number; plan: string | null } | null;
   sources: {
