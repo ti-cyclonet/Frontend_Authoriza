@@ -80,7 +80,7 @@
                       <app-icon name="x-circle" size="16"></app-icon>
                     </button>
                   </div>
-                  <small class="text-muted" style="font-size: 0.7rem">
+                  <small *ngIf="search.value && filteredUsers.length === 0" class="text-muted" style="font-size: 0.7rem">
                     {{ 'contracts.userNotFound' | translate }}
                   </small>
                 </div>
@@ -264,7 +264,7 @@
                     <app-icon name="x-circle" size="16"></app-icon>
                   </button>
                 </div>
-                <small class="text-muted" style="font-size: 0.7rem">
+                <small *ngIf="searchPackage.value && filteredPackages.length === 0" class="text-muted" style="font-size: 0.7rem">
                     {{ 'contracts.packageNotFound' | translate }}
                   </small>
               </div>
@@ -442,13 +442,28 @@
             <form [formGroup]="contractForm" class="mt-3">
               <div class="row mb-3">
                 <div class="col-md-6">
-                  <label class="form-label">{{ 'contracts.contractValue' | translate }}</label>
-                  <div class="disabled-input">
-                    {{
-                      contractValue
-                        | currency : "COP" : "symbol-narrow" : "1.0-0"
-                    }}
+                  <label class="form-label" for="contract-value">{{ 'contracts.contractValueYear' | translate }}</label>
+                  <div class="input-group">
+                    <span class="input-group-text">$</span>
+                    <input
+                      id="contract-value"
+                      type="number"
+                      min="0"
+                      step="1"
+                      inputmode="numeric"
+                      class="form-control"
+                      formControlName="value"
+                      aria-describedby="contract-value-help"
+                    />
                   </div>
+                  <small id="contract-value-help" class="d-block mt-1" [ngClass]="valueMissing ? 'text-danger' : 'text-muted'">
+                    <ng-container *ngIf="valueMissing">{{ 'contracts.valueRequired' | translate }}</ng-container>
+                    <ng-container *ngIf="!valueMissing && selectedPackage?.isBillable === false">{{ 'contracts.notBillable' | translate }}</ng-container>
+                    <ng-container *ngIf="!valueMissing && selectedPackage?.isBillable !== false">
+                      {{ 'contracts.perInvoice.' + contractForm.value.mode | translate }}
+                      <b>{{ invoiceValue | customCurrency }}</b> {{ 'contracts.beforeTax' | translate }}
+                    </ng-container>
+                  </small>
                 </div>
 
                 <div class="col-md-6">
@@ -547,6 +562,7 @@
                     <option value="sports">{{ 'contracts.sectors.sports' | translate }}</option>
                     <option value="home">{{ 'contracts.sectors.home' | translate }}</option>
                     <option value="services">{{ 'contracts.sectors.services' | translate }}</option>
+                    <option value="manufacturing">{{ 'contracts.sectors.manufacturing' | translate }}</option>
                   </select>
                   <small class="text-muted">{{ 'contracts.businessSectorHelp' | translate }}</small>
                 </div>
