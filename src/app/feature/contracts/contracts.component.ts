@@ -16,12 +16,14 @@ import Swal from 'sweetalert2';
 import { OnpremInstallerService } from '../../shared/services/contracts/onprem-installer.service';
 import { canOfferInstaller, openInstallerDialog } from './onprem-installer-dialog';
 import { openTrialLicenseDialog } from './onprem-trial-dialog';
+import { PaymentPlanComponent } from './payment-plan/payment-plan.component';
+import { PaymentPlanState } from './payment-plan/payment-plan-state';
 import { OnpremRequestsPanelComponent } from './onprem-requests-panel/onprem-requests-panel.component';
 
 @Component({
   selector: 'app-contracts',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule, AddContractComponent, CurrencyFormatPipe, TranslatePipe, CyclonAssistantComponent, OnpremRequestsPanelComponent],
+  imports: [CommonModule, RouterLink, FormsModule, AddContractComponent, CurrencyFormatPipe, TranslatePipe, CyclonAssistantComponent, OnpremRequestsPanelComponent, PaymentPlanComponent],
   templateUrl: './contracts.component.html',
   styleUrl: './contracts.component.css',
 })
@@ -46,7 +48,8 @@ export class ContractsComponent implements OnInit {
   showEditModal: boolean = false;
   selectedContract: Contract | null = null;
   isEditLoading: boolean = false;
-  editData = { value: 0, payday: 1, startDate: '', endDate: '', status: '', businessSector: '', packageId: '' };
+  editPayment = new PaymentPlanState();
+  editData = { value: 0, startDate: '', endDate: '', status: '', businessSector: '', packageId: '' };
   availablePackages: Package[] = [];
 
   /** Acción rápida "Nuevo contrato" del menú inferior. */
@@ -269,7 +272,7 @@ export class ContractsComponent implements OnInit {
       'contracts.user': { en: 'User', es: 'Usuario' },
       'contracts.package': { en: 'Package', es: 'Paquete' },
       'contracts.value': { en: 'Value', es: 'Valor' },
-      'contracts.payday': { en: 'Pay Day', es: 'Día de Pago' },
+      'contracts.payday': { en: 'Payment', es: 'Forma de pago' },
       'contracts.startDate': { en: 'Start Date', es: 'Fecha de Inicio' },
       'contracts.endDate': { en: 'End Date', es: 'Fecha de Fin' },
       'contracts.status': { en: 'Status', es: 'Estado' },
@@ -307,13 +310,14 @@ export class ContractsComponent implements OnInit {
     
     this.editData = {
       value: contract.value || 0,
-      payday: contract.payday || 1,
       startDate: contract.startDate || '',
       endDate: contract.endDate || '',
       status: contract.status || 'DRAFT',
       businessSector: contract.businessSector || '',
       packageId: contract.package?.id || ''
     };
+
+    this.editPayment = PaymentPlanState.from(contract);
 
     // Cargar paquetes disponibles para el selector
     this.packageService.getAllPackages().subscribe({
@@ -348,13 +352,50 @@ export class ContractsComponent implements OnInit {
     return !['kiri', 'shotra', 'factonet'].includes(target);
   }
 
+  /** Las cuotas siguen al valor y a las fechas mientras nadie las haya tocado. */
+  syncEditPayment(): void {
+    this.editPayment.setContract(this.editData.value, this.editData.startDate, this.editData.endDate);
+  }
+
+  get editBillable(): boolean {
+    const selected = this.availablePackages?.find(p => p.id === this.editData.packageId) || this.selectedContract?.package;
+    return selected?.isBillable !== false;
+  }
+
+  /** Cómo se paga el contrato, para la tabla y la ficha. */
+  paymentLabel(contract: Contract): string {
+    const plan = contract.paymentPlan;
+    const n = plan?.installments?.length || 0;
+    if (!plan || !n) return contract.mode === 'MONTHLY' ? `Día ${contract.payday || 1} de cada mes` : contract.mode === 'SEMIANNUAL' ? 'Semestral' : 'Anual';
+    if (n === 1) return 'Pago único';
+    if (plan.type === 'ADVANCE') return `Anticipo y ${n - 1} ${n === 2 ? 'pago' : 'pagos'}`;
+    return `${n} cuotas`;
+  }
+
+  installmentLabel(contract: Contract, index: number): string {
+    const plan = contract.paymentPlan!;
+    if (plan.installments.length === 1) return 'Pago único';
+    if (plan.type !== 'ADVANCE') return `Cuota ${index + 1}`;
+    return index === 0 ? 'Anticipo' : `Saldo ${index}`;
+  }
+
+  private editPaymentPayload(): Record<string, unknown> {
+    const hadPlan = !!this.selectedContract?.paymentPlan;
+    const plan = this.editBillable ? this.editPayment.plan : null;
+    if (plan) return { paymentPlan: plan };
+    const clear = hadPlan ? { paymentPlan: null } : {};
+    // Semestral y anual no llevan día de pago: el servidor lo rechaza
+    if (this.editPayment.option !== 'MONTHLY' && !hadPlan) return clear;
+    return { ...clear, mode: 'MONTHLY', payday: Number(this.editPayment.payday) || 1 };
+  }
+
   saveEdit() {
     if (!this.selectedContract) return;
     this.isEditLoading = true;
 
     const payload: any = {
       value: this.editData.value,
-      payday: this.editData.payday,
+      ...this.editPaymentPayload(),
       startDate: this.editData.startDate,
       endDate: this.editData.endDate,
       status: this.editData.status,

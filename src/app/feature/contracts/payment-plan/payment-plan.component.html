@@ -1,0 +1,67 @@
+<fieldset class="pp">
+  <legend class="pp-label">{{ 'paymentPlan.title' | translate }}</legend>
+
+  <div class="pp-options" role="radiogroup" [attr.aria-label]="'paymentPlan.title' | translate">
+    <label class="pp-option" *ngIf="legacyOption as legacy" [class.is-on]="true">
+      <input type="radio" name="pp-option" [value]="legacy" [checked]="true" />
+      <span><b>{{ 'paymentPlan.option.' + legacy | translate }}</b><small>{{ 'paymentPlan.hint.legacy' | translate }}</small></span>
+    </label>
+    <label class="pp-option" *ngFor="let option of options" [class.is-on]="state.option === option">
+      <input type="radio" name="pp-option" [value]="option" [checked]="state.option === option" (change)="choose(option)" />
+      <span><b>{{ 'paymentPlan.option.' + option | translate }}</b><small>{{ 'paymentPlan.hint.' + option | translate }}</small></span>
+    </label>
+  </div>
+
+  <div class="pp-fields" *ngIf="state.option === 'MONTHLY'">
+    <label>{{ 'contracts.payday' | translate }}
+      <input id="pp-payday" type="number" min="1" max="31" [(ngModel)]="state.payday" [ngModelOptions]="{ standalone: true }" />
+    </label>
+    <p class="pp-note" *ngIf="state.value > 0">
+      {{ 'paymentPlan.monthlyBill' | translate }} <b>{{ state.value / 12 | customCurrency }}</b> {{ 'contracts.beforeTax' | translate }}
+    </p>
+  </div>
+
+  <div class="pp-fields" *ngIf="state.option === 'ADVANCE' || state.option === 'INSTALLMENTS'">
+    <div *ngIf="state.option === 'ADVANCE'">
+      <label for="pp-advance">{{ 'paymentPlan.advance' | translate }}</label>
+      <div class="pp-advance">
+        <button type="button" *ngFor="let pct of advances" [class.is-on]="state.advancePct === pct" (click)="setAdvance(pct)">{{ pct }} %</button>
+        <input id="pp-advance" type="number" min="1" max="99" [(ngModel)]="state.advancePct" (ngModelChange)="state.recalculate()" [ngModelOptions]="{ standalone: true }" />
+        <span>%</span>
+      </div>
+    </div>
+    <label>{{ (state.option === 'ADVANCE' ? 'paymentPlan.balancePayments' : 'paymentPlan.payments') | translate }}
+      <input id="pp-count" type="number" min="1" [max]="state.option === 'ADVANCE' ? 59 : 60" [(ngModel)]="state.count" (ngModelChange)="state.recalculate()" [ngModelOptions]="{ standalone: true }" />
+    </label>
+    <label>{{ 'paymentPlan.every' | translate }}
+      <select id="pp-every" [(ngModel)]="state.everyMonths" (ngModelChange)="state.recalculate()" [ngModelOptions]="{ standalone: true }">
+        <option *ngFor="let n of frequencies" [ngValue]="n">{{ 'paymentPlan.freq.' + n | translate }}</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="pp-table" *ngIf="hasRows">
+    <div class="pp-row" *ngFor="let row of state.rows; let i = index; trackBy: trackRow">
+      <span class="pp-name">
+        <ng-container *ngIf="state.rows.length === 1; else several">{{ 'paymentPlan.single' | translate }}</ng-container>
+        <ng-template #several>{{ state.option === 'ADVANCE' ? (i === 0 ? ('paymentPlan.advanceRow' | translate) : ('paymentPlan.balanceRow' | translate) + ' ' + i) : ('paymentPlan.row' | translate) + ' ' + (i + 1) }}</ng-template>
+      </span>
+      <input type="date" [attr.aria-label]="('paymentPlan.dateOf' | translate) + ' ' + (i + 1)" [min]="state.startDate" [max]="state.endDate"
+             [(ngModel)]="row.dueDate" (ngModelChange)="state.edited = true" [ngModelOptions]="{ standalone: true }" />
+      <span class="pp-money"><i>$</i><input type="number" min="1" [attr.aria-label]="('paymentPlan.amountOf' | translate) + ' ' + (i + 1)"
+             [(ngModel)]="row.amount" (ngModelChange)="state.edited = true" [ngModelOptions]="{ standalone: true }" /></span>
+      <button type="button" class="pp-remove" *ngIf="state.option === 'CUSTOM' && state.rows.length > 1" (click)="state.removeRow(i)"
+              [attr.aria-label]="('paymentPlan.remove' | translate) + ' ' + (i + 1)">×</button>
+    </div>
+    <div class="pp-foot">
+      <button type="button" class="pp-link" *ngIf="state.option === 'CUSTOM'" (click)="state.addRow()">+ {{ 'paymentPlan.add' | translate }}</button>
+      <button type="button" class="pp-link" *ngIf="state.option !== 'CUSTOM' && state.edited" (click)="state.recalculate()">{{ 'paymentPlan.recalculate' | translate }}</button>
+      <span class="pp-total">{{ 'paymentPlan.total' | translate }} <b>{{ state.total | customCurrency }}</b> {{ 'contracts.beforeTax' | translate }}</span>
+    </div>
+  </div>
+
+  <p class="pp-problem" role="status" *ngIf="state.problem as p" [class.is-soft]="p.key === 'needValue' || p.key === 'needStart'">
+    <ng-container *ngIf="p.n">{{ 'paymentPlan.row' | translate }} {{ p.n }}: </ng-container>{{ 'paymentPlan.problem.' + p.key | translate }}<b *ngIf="p.key === 'missing' || p.key === 'exceeds'"> {{ (state.difference < 0 ? -state.difference : state.difference) | customCurrency }}</b>
+  </p>
+  <p class="pp-note" *ngIf="hasRows && !state.problem">{{ 'paymentPlan.note' | translate }}</p>
+</fieldset>

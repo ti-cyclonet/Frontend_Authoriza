@@ -33,6 +33,8 @@ import { CurrencyFormatPipe } from '../../../shared/pipes/custom-currency.pipe';
 import { TranslationService } from '../../../shared/services/translation.service';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
+import { PaymentPlanComponent } from '../payment-plan/payment-plan.component';
+import { PaymentPlanState, termMonths } from '../payment-plan/payment-plan-state';
 
 @Component({
   selector: 'app-add-contract',
@@ -44,6 +46,7 @@ import { debounceTime, distinctUntilChanged } from 'rxjs';
     IconComponent,
     CurrencyFormatPipe,
     TranslatePipe,
+    PaymentPlanComponent,
   ],
   templateUrl: './add-contract.component.html',
   styleUrl: './add-contract.component.css',
@@ -67,6 +70,7 @@ export class AddContractComponent implements OnInit {
   selectedPackage: Package | null = null;
 
   allPackages: Package[] = [];
+  loadingPackages = false;
 
   currentPage: number = 0;
   totalUsers: number = 0;
@@ -85,6 +89,7 @@ export class AddContractComponent implements OnInit {
   packageSearchTerm = '';
 
   contractForm: FormGroup;
+  payment = new PaymentPlanState();
 
   contractStatus = ContractStatus;
   statusOptions = Object.values(ContractStatus);
@@ -101,8 +106,6 @@ export class AddContractComponent implements OnInit {
   ) {
     this.contractForm = this.fb.group({
       value: [null, Validators.required],
-      mode: ['MONTHLY', Validators.required],
-      payday: [1, [Validators.required, Validators.min(1), Validators.max(31)]],
       startDate: ['', Validators.required],
       endDate: ['', Validators.required],
       status: ['PENDING', Validators.required],
@@ -128,8 +131,6 @@ export class AddContractComponent implements OnInit {
 
     this.contractForm = this.fb.group({
       value: [0 as number | null, [Validators.required, Validators.min(0)]],
-      mode: ['MONTHLY', Validators.required],
-      payday: [1, [Validators.required, Validators.min(1), Validators.max(31)]],
       status: ['PENDING', Validators.required],
       startDate: ['', Validators.required],
       endDate: ['', Validators.required],
@@ -139,10 +140,11 @@ export class AddContractComponent implements OnInit {
       businessSector: ['general'],
     });
 
-    // Al cambiar la modalidad se ajusta el valor sugerido, salvo que ya lo hayan escrito
-    this.contractForm.get('mode')?.valueChanges.subscribe(() => {
-      if (!this.contractForm.get('value')?.dirty) queueMicrotask(() => this.suggestValue());
-    });
+    // Las cuotas siguen al valor y a las fechas; el valor sugerido, a la duración
+    for (const field of ['startDate', 'endDate']) {
+      this.contractForm.get(field)?.valueChanges.subscribe(() => queueMicrotask(() => this.onPaymentChange()));
+    }
+    this.contractForm.valueChanges.subscribe(() => this.syncPayment());
 
     // Validar prefijo con debounce
     this.contractForm.valueChanges
@@ -181,23 +183,36 @@ export class AddContractComponent implements OnInit {
     return !!this.contractForm.get('value')?.invalid;
   }
 
-  /** Lo que se cobra en cada factura: el valor del contrato es de todo el año. */
-  get invoiceValue(): number {
-    const invoicesPerYear: Record<string, number> = { MONTHLY: 12, SEMIANNUAL: 2, ANNUAL: 1 };
-    const { value, mode } = this.contractForm.value;
-    return (Number(value) || 0) / (invoicesPerYear[mode] || 12);
+  get isBillable(): boolean {
+    return this.selectedPackage?.isBillable !== false;
   }
 
-  /** Valor anual según el plan y la modalidad. Los que se pactan quedan vacíos para escribirlos. */
+  get paymentInvalid(): boolean {
+    return this.isBillable && !!this.payment.problem;
+  }
+
+  /** Cambió la forma de pago o la duración: se ajusta el valor sugerido, salvo que ya lo hayan escrito. */
+  onPaymentChange(): void {
+    if (!this.contractForm.get('value')?.dirty) this.suggestValue();
+  }
+
+  private syncPayment(): void {
+    const { value, startDate, endDate } = this.contractForm.getRawValue();
+    this.payment.setContract(value, startDate, endDate);
+  }
+
+  /** Valor según el plan: del año si se paga mes a mes, de toda la vigencia si se pactan cuotas. Los que se pactan quedan vacíos para escribirlos. */
   private suggestedValue(pkg: Package): number | null {
     if (pkg.isBillable === false) return 0;
     if (this.isCustomPrice) return null;
     const annualPrice = Number(pkg.annualPrice) || 0;
-    if (this.contractForm.value.mode === 'ANNUAL' && annualPrice > 0) return annualPrice;
+    const { startDate, endDate } = this.contractForm.getRawValue();
+    const months = this.payment.isPlan ? termMonths(startDate, endDate) : 12;
+    if (this.payment.option === 'FULL' && annualPrice > 0 && months === 12) return annualPrice;
     const price = Number(pkg.price) || 0;
-    if (price > 0) return price * 12;
+    if (price > 0) return price * months;
     return (pkg.configurations || []).reduce(
-      (sum, config) => sum + (config.totalAccount || 0) * (parseFloat(config.price) || 0) * 12, 0);
+      (sum, config) => sum + (config.totalAccount || 0) * (parseFloat(config.price) || 0) * months, 0);
   }
 
   private suggestValue(): void {
@@ -289,12 +304,17 @@ export class AddContractComponent implements OnInit {
   // Logica para paquetes
   // ----------------------------------------
   loadPackages(): void {
+    this.loadingPackages = true;
     this.packageService.getAllPackages().subscribe({
       next: (pkgs: Package[]) => {
         this.allPackages = pkgs;
+        this.loadingPackages = false;
         this.updatePackagePagination();
       },
-      error: (err) => console.error('Error al cargar paquetes:', err),
+      error: (err) => {
+        this.loadingPackages = false;
+        console.error('Error al cargar paquetes:', err);
+      },
     });
   }
 
@@ -398,7 +418,7 @@ export class AddContractComponent implements OnInit {
       return;
     }
 
-    if (this.contractForm.invalid) {
+    if (this.contractForm.invalid || this.paymentInvalid) {
       this.contractForm.markAllAsTouched();
       Swal.fire({
         icon: 'error',
@@ -416,8 +436,7 @@ export class AddContractComponent implements OnInit {
       userId: this.selectedUser.id,
       packageId: this.selectedPackage.id,
       value: formValues.value,
-      mode: formValues.mode,
-      payday: formValues.payday,
+      ...this.paymentPayload(),
       startDate: formValues.startDate,
       endDate: formValues.endDate,
       status: formValues.status || ContractStatus.DRAFT,
@@ -448,6 +467,12 @@ export class AddContractComponent implements OnInit {
         });
       },
     });
+  }
+
+  private paymentPayload(): Pick<CreateContractDto, 'mode' | 'payday' | 'paymentPlan'> {
+    const plan = this.isBillable ? this.payment.plan : null;
+    if (plan) return { mode: 'ANNUAL', paymentPlan: plan };
+    return { mode: 'MONTHLY', payday: this.isBillable ? Number(this.payment.payday) : 1 };
   }
 
   showStepIcons(stp1: boolean, stp2: boolean, stp3: boolean): void {

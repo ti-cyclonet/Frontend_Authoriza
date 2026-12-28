@@ -82,7 +82,7 @@
             <td class="user-cell">{{ contract.user.strUserName }}</td>
             <td class="d-none d-md-table-cell">{{ contract.package.name }}</td>
             <td class="d-none d-md-table-cell text-end">{{ contract.value | customCurrency }}</td>
-            <td class="d-none d-lg-table-cell text-center">{{ contract.payday }}</td>
+            <td class="d-none d-lg-table-cell text-center">{{ paymentLabel(contract) }}</td>
             <td class="d-none d-lg-table-cell text-center text-nowrap">{{ fmtDate(contract.startDate) }}</td>
             <td class="d-none d-lg-table-cell text-center text-nowrap">{{ fmtDate(contract.endDate) }}</td>
             <td class="d-none d-md-table-cell text-center">
@@ -148,7 +148,10 @@
       <div class="info-row"><span class="label">Usuario:</span><span class="value">{{ selectedContract.user.strUserName }}</span></div>
       <div class="info-row"><span class="label">Paquete:</span><span class="value">{{ selectedContract.package.name }}</span></div>
       <div class="info-row"><span class="label">Valor:</span><span class="value">{{ selectedContract.value | customCurrency }}</span></div>
-      <div class="info-row"><span class="label">Día de Pago:</span><span class="value">{{ selectedContract.payday }}</span></div>
+      <div class="info-row"><span class="label">Forma de pago:</span><span class="value">{{ paymentLabel(selectedContract) }}</span></div>
+      <div class="info-row" *ngFor="let q of selectedContract.paymentPlan?.installments || []; let i = index">
+        <span class="label ps-3">{{ installmentLabel(selectedContract, i) }} · {{ fmtDate(q.dueDate) }}</span><span class="value">{{ q.amount | customCurrency }}</span>
+      </div>
       <div class="info-row"><span class="label">Fecha Inicio:</span><span class="value">{{ selectedContract.startDate }}</span></div>
       <div class="info-row"><span class="label">Fecha Fin:</span><span class="value">{{ selectedContract.endDate || 'Sin definir' }}</span></div>
       <div class="info-row"><span class="label">Estado:</span>
@@ -220,24 +223,21 @@
       <!-- Campos editables -->
       <div class="edit-form-row">
         <div class="edit-form-group">
-          <label>Valor anual del contrato (COP, antes de impuestos)</label>
-          <input type="number" [(ngModel)]="editData.value" min="0" placeholder="0">
-        </div>
-        <div class="edit-form-group">
-          <label>Día de Pago</label>
-          <input type="number" [(ngModel)]="editData.payday" min="1" max="31" placeholder="1">
+          <label>Valor {{ editPayment.isPlan ? 'total' : 'anual' }} del contrato (COP, antes de impuestos)</label>
+          <input type="number" [(ngModel)]="editData.value" (ngModelChange)="syncEditPayment()" min="0" placeholder="0">
         </div>
       </div>
       <div class="edit-form-row">
         <div class="edit-form-group">
           <label>Fecha de Inicio</label>
-          <input type="date" [(ngModel)]="editData.startDate">
+          <input type="date" [(ngModel)]="editData.startDate" (ngModelChange)="syncEditPayment()">
         </div>
         <div class="edit-form-group">
           <label>Fecha de Fin</label>
-          <input type="date" [(ngModel)]="editData.endDate">
+          <input type="date" [(ngModel)]="editData.endDate" (ngModelChange)="syncEditPayment()">
         </div>
       </div>
+      <app-payment-plan *ngIf="editBillable" [state]="editPayment"></app-payment-plan>
       <div class="edit-form-row">
         <div class="edit-form-group">
           <label>Estado</label>
@@ -272,7 +272,7 @@
       <button class="btn-view-action" title="Cancelar" (click)="closeEditModal()">
         <svg viewBox="0 0 16 16" fill="currentColor"><use xlink:href="./assets/icons/bootstrap-icons.svg#x-lg" /></svg>
       </button>
-      <button class="btn-view-action btn-save" title="Guardar" (click)="saveEdit()" [disabled]="isEditLoading">
+      <button class="btn-view-action btn-save" title="Guardar" (click)="saveEdit()" [disabled]="isEditLoading || (editBillable && !!editPayment.problem)">
         <svg viewBox="0 0 16 16" fill="currentColor"><use xlink:href="./assets/icons/bootstrap-icons.svg#check-lg" /></svg>
       </button>
     </div>

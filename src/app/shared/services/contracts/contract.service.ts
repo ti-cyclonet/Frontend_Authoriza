@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { Contract } from '../../model/contract.model';
+import { PaymentPlan } from '../../model/payment-plan.model';
 import { environment } from '../../../../environments/environment';
 
 export enum ContractStatus {
@@ -21,7 +22,8 @@ export interface CreateContractDto {
   packageId: string;
   value: number;
   mode: string;
-  payday: number;
+  payday?: number;
+  paymentPlan?: PaymentPlan;
   startDate: string;
   endDate: string;
   status: ContractStatus;

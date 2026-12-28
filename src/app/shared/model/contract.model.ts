@@ -1,4 +1,5 @@
 import { Package } from "./package.model";
+import { PaymentPlan } from "./payment-plan.model";
 import { User } from "./user";
 
 export interface Contract {
@@ -6,7 +7,9 @@ export interface Contract {
   code: string;
   value: number;
   mode: string;
-  payday: number;
+  payday: number | null;
+  /** Cuotas pactadas; sin plan se factura por la modalidad. */
+  paymentPlan?: PaymentPlan | null;
   startDate: string;
   endDate: string;
   status: string;
