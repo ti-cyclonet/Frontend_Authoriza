@@ -95,6 +95,47 @@
   font-size: 0.85rem;
 }
 
+/* Filtro por aplicación */
+.app-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.75rem 1.5rem 0.25rem;
+}
+
+.app-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.8rem;
+  border: 1.5px solid #d9d3e8;
+  border-radius: 50px;
+  background: white;
+  color: var(--marine-blue);
+  font-size: 0.8rem;
+  font-weight: 500;
+  transition: all 0.2s;
+}
+
+.app-filter span {
+  color: #666;
+  font-size: 0.72rem;
+}
+
+.app-filter:hover {
+  border-color: var(--sidebar-background-color);
+}
+
+.app-filter.active {
+  background: var(--sidebar-background-color);
+  border-color: var(--sidebar-background-color);
+  color: white;
+}
+
+.app-filter.active span {
+  color: rgba(255, 255, 255, 0.85);
+}
+
 /* View Toggle */
 .view-toggle {
   display: flex;
