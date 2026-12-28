@@ -25,6 +25,7 @@ export interface Package {
   name: string;
   description: string;
   price?: number;
+  annualPrice?: number | null;
   isBillable?: boolean;
   targetApplication?: string;
   configurations: Configuration[];

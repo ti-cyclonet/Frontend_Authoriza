@@ -440,6 +440,13 @@ export class TranslationService {
       'contracts.noPackagesAvailable': 'No packages available',
       'contracts.contractDetails': 'Contract Details',
       'contracts.contractValue': 'Contract Value',
+      'contracts.contractValueYear': 'Annual contract value (COP)',
+      'contracts.valueRequired': 'This plan has no list price: enter the agreed annual value.',
+      'contracts.perInvoice.MONTHLY': 'Billed each month:',
+      'contracts.perInvoice.SEMIANNUAL': 'Billed every six months:',
+      'contracts.perInvoice.ANNUAL': 'Billed each year:',
+      'contracts.beforeTax': 'before taxes',
+      'contracts.notBillable': 'This plan is not billed.',
       'contracts.mode': 'Payment Mode',
       'contracts.monthly': 'Monthly',
       'contracts.semiannual': 'Semiannual',
@@ -473,6 +480,7 @@ export class TranslationService {
       'contracts.sectors.sports': 'Sports',
       'contracts.sectors.home': 'Home',
       'contracts.sectors.services': 'Services',
+      'contracts.sectors.manufacturing': 'Manufacturing',
       
       // Password expiry
       'passwordExpiry.warning': 'Your password will expire soon. Please change it to maintain access to your account.',
@@ -912,6 +920,13 @@ export class TranslationService {
       'contracts.noPackagesAvailable': 'No hay paquetes disponibles',
       'contracts.contractDetails': 'Detalles del Contrato',
       'contracts.contractValue': 'Valor del Contrato',
+      'contracts.contractValueYear': 'Valor anual del contrato (COP)',
+      'contracts.valueRequired': 'Este plan no tiene precio fijo: escribe el valor anual pactado.',
+      'contracts.perInvoice.MONTHLY': 'Se factura cada mes:',
+      'contracts.perInvoice.SEMIANNUAL': 'Se factura cada seis meses:',
+      'contracts.perInvoice.ANNUAL': 'Se factura una vez al año:',
+      'contracts.beforeTax': 'antes de impuestos',
+      'contracts.notBillable': 'Este plan no se factura.',
       'contracts.mode': 'Modalidad de Pago',
       'contracts.monthly': 'Mensual',
       'contracts.semiannual': 'Semestral',
@@ -945,6 +960,7 @@ export class TranslationService {
       'contracts.sectors.sports': 'Deportes',
       'contracts.sectors.home': 'Hogar',
       'contracts.sectors.services': 'Servicios',
+      'contracts.sectors.manufacturing': 'Manufactura',
       
       // Expiración de contraseña
       'passwordExpiry.warning': 'Tu contraseña expirará pronto. Por favor cámbiala para mantener el acceso a tu cuenta.',
