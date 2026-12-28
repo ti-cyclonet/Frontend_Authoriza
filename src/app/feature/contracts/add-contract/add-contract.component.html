@@ -405,28 +405,13 @@
                     </td>
                     <td>
                       <small class="text-muted">
-                      <b>{{
-                        selectedUser?.basicData?.naturalPersonData
-                          ? selectedUser?.basicData?.naturalPersonData
-                              ?.firstName +
-                            " " +
-                            selectedUser?.basicData?.naturalPersonData
-                              ?.secondName +
-                            " " +
-                            selectedUser?.basicData?.naturalPersonData
-                              ?.firstSurname +
-                            " " +
-                            selectedUser?.basicData?.naturalPersonData
-                              ?.secondSurname
-                          : selectedUser?.basicData?.legalEntityData
-                              ?.businessName
-                      }}</b>
+                      <b>{{ selectedUserName }}</b>
                       </small>
                     </td>
                   </tr>
                   <tr>
                     <td style="width: 100px">
-                      <small class="text-muted">{{ 'contracts.packageSelected' | translate }}:</small>
+                      <small class="text-muted">{{ 'contracts.packageSelected' | translate }}</small>
                     </td>
                     <td>
                       <small class="text-muted">

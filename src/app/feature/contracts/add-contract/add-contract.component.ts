@@ -276,6 +276,13 @@ export class AddContractComponent implements OnInit {
     });
   }
 
+  /** El segundo nombre y el segundo apellido son opcionales. */
+  get selectedUserName(): string {
+    const np = this.selectedUser?.basicData?.naturalPersonData;
+    if (!np) return this.selectedUser?.basicData?.legalEntityData?.businessName ?? '';
+    return [np.firstName, np.secondName, np.firstSurname, np.secondSurname].filter(Boolean).join(' ');
+  }
+
   cancelSelection(): void {
     this.selectedUser = null;
     this.search.setValue('');

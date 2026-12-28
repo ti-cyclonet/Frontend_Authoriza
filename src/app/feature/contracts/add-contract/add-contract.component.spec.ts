@@ -119,4 +119,12 @@ describe('AddContractComponent · valor del contrato', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.innerText).toContain('Paquete no encontrado');
   });
+
+  it('el nombre no muestra «null» si faltan el segundo nombre o apellido', () => {
+    choose(onprem);
+    c.selectedUser = { id: 'u-2', strUserName: 'b@x.co', basicData: { naturalPersonData: { firstName: 'Marcos', secondName: null, firstSurname: 'Montaño', secondSurname: null } } } as any;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.innerText).toContain('Marcos Montaño');
+    expect(fixture.nativeElement.innerText).not.toContain('null');
+  });
 });
