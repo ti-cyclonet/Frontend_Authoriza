@@ -15,14 +15,14 @@ export const esc = (t: unknown) =>
 export const dia = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 
-const codigo = (c: string) => (c || '').match(/.{1,4}/g)?.join('-') || c;
+export const codigo = (c: string) => (c || '').match(/.{1,4}/g)?.join('-') || c;
 
 export function errorText(e: any, fallback = 'No se pudo completar la operación.'): string {
   const m = e?.error?.message;
   return (Array.isArray(m) ? m.join(' ') : m) || e?.message || fallback;
 }
 
-function downloadText(fileName: string, content: string) {
+export function downloadText(fileName: string, content: string) {
   const blob = new Blob([content], { type: 'application/octet-stream' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);

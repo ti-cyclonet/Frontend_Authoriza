@@ -15,7 +15,9 @@ export interface InstallerDownloadLog {
   id: string;
   version: string;
   requestedBy: string | null;
-  licenseValidUntil: string;
+  /** null = se entregó solo el instalador. */
+  licenseValidUntil: string | null;
+  installationCode: string | null;
   createdAt: string;
 }
 
@@ -27,6 +29,8 @@ export interface InstallerStatus {
   latest: string | null;
   versions: InstallerVersionInfo[];
   suggestedValidUntil: string | null;
+  /** Servidor autorizado del contrato; null = aún no se ha emitido su licencia. */
+  installationCode: string | null;
   urlHours: number;
   history: InstallerDownloadLog[];
 }
@@ -40,7 +44,16 @@ export interface InstallerDelivery {
   url: string;
   signatureUrl: string | null;
   urlExpiresAt: string;
-  license: { fileName: string; content: string; validUntil: string };
+  /** null = se pidió solo el instalador. */
+  license: { fileName: string; content: string; validUntil: string; installationCode: string } | null;
+}
+
+/** Sin validUntil se entrega solo el instalador. */
+export interface InstallerDeliverBody {
+  version?: string;
+  validUntil?: string;
+  installationCode?: string;
+  changeInstallation?: boolean;
 }
 
 export interface TrialLicenseRecord {
@@ -122,7 +135,7 @@ export class OnpremInstallerService {
     return this.http.get<InstallerStatus>(`${this.url}/${contractId}`);
   }
 
-  deliver(contractId: string, body: { validUntil: string; version?: string }): Observable<InstallerDelivery> {
+  deliver(contractId: string, body: InstallerDeliverBody): Observable<InstallerDelivery> {
     return this.http.post<InstallerDelivery>(`${this.url}/${contractId}`, body);
   }
 
