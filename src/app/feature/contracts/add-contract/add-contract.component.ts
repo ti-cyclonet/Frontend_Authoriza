@@ -85,7 +85,6 @@ export class AddContractComponent implements OnInit {
   packageSearchTerm = '';
 
   contractForm: FormGroup;
-  contractValue: number = 0;
 
   contractStatus = ContractStatus;
   statusOptions = Object.values(ContractStatus);
@@ -128,7 +127,7 @@ export class AddContractComponent implements OnInit {
     });
 
     this.contractForm = this.fb.group({
-      value: [{ value: 0, disabled: true }],
+      value: [0 as number | null, [Validators.required, Validators.min(0)]],
       mode: ['MONTHLY', Validators.required],
       payday: [1, [Validators.required, Validators.min(1), Validators.max(31)]],
       status: ['PENDING', Validators.required],
@@ -138,6 +137,11 @@ export class AddContractComponent implements OnInit {
       codeLetter2: [''],
       codeLetter3: [''],
       businessSector: ['general'],
+    });
+
+    // Al cambiar la modalidad se ajusta el valor sugerido, salvo que ya lo hayan escrito
+    this.contractForm.get('mode')?.valueChanges.subscribe(() => {
+      if (!this.contractForm.get('value')?.dirty) queueMicrotask(() => this.suggestValue());
     });
 
     // Validar prefijo con debounce
@@ -167,28 +171,46 @@ export class AddContractComponent implements OnInit {
     return (l1 && l2 && l3) ? `${l1}${l2}${l3}` : '';
   }
 
-  calculateContractValue(pkgId: string) {
-    const selectedPkg = this.allPackages.find((p) => p.id === pkgId);
+  /** Plan facturable sin precio de lista (InOut en sitio): el valor se pacta en cada contrato. */
+  get isCustomPrice(): boolean {
+    const pkg = this.selectedPackage;
+    return !!pkg && pkg.isBillable !== false && pkg.name === 'INOUT ON-PREMISE';
+  }
 
-    if (!selectedPkg || !selectedPkg.configurations) {
-      this.contractForm.get('value')?.setValue(0);
-      this.contractValue = 0;
-      return;
-    }
+  get valueMissing(): boolean {
+    return !!this.contractForm.get('value')?.invalid;
+  }
 
-    const total = selectedPkg.configurations.reduce((sum, config) => {
-      const qty = config.totalAccount || 0;
-      const price = parseFloat(config.price) || 0;
-      return sum + qty * price * 12;
-    }, 0);
+  /** Lo que se cobra en cada factura: el valor del contrato es de todo el año. */
+  get invoiceValue(): number {
+    const invoicesPerYear: Record<string, number> = { MONTHLY: 12, SEMIANNUAL: 2, ANNUAL: 1 };
+    const { value, mode } = this.contractForm.value;
+    return (Number(value) || 0) / (invoicesPerYear[mode] || 12);
+  }
 
-    this.contractForm.get('value')?.setValue(total);
-    this.contractValue = total;
+  /** Valor anual según el plan y la modalidad. Los que se pactan quedan vacíos para escribirlos. */
+  private suggestedValue(pkg: Package): number | null {
+    if (pkg.isBillable === false) return 0;
+    if (this.isCustomPrice) return null;
+    const annualPrice = Number(pkg.annualPrice) || 0;
+    if (this.contractForm.value.mode === 'ANNUAL' && annualPrice > 0) return annualPrice;
+    const price = Number(pkg.price) || 0;
+    if (price > 0) return price * 12;
+    return (pkg.configurations || []).reduce(
+      (sum, config) => sum + (config.totalAccount || 0) * (parseFloat(config.price) || 0) * 12, 0);
+  }
+
+  private suggestValue(): void {
+    const control = this.contractForm.get('value');
+    if (!control || !this.selectedPackage) return;
+    control.setValidators([Validators.required, Validators.min(this.isCustomPrice ? 1 : 0)]);
+    control.reset(this.suggestedValue(this.selectedPackage));
+    control.updateValueAndValidity();
   }
 
   onSelectPackage(pkg: Package) {
     this.selectedPackage = pkg;
-    this.calculateContractValue(pkg.id);
+    this.suggestValue();
   }
 
   loadUsersWithoutDependency(): void {
@@ -422,9 +444,7 @@ export class AddContractComponent implements OnInit {
         Swal.fire({
           icon: 'error',
           title: this.translationService.translate('common.error'),
-          text: this.translationService.translate('contracts.errorCreating'),
-          timer: 2500,
-          showConfirmButton: false,
+          text: error?.error?.message || this.translationService.translate('contracts.errorCreating'),
         });
       },
     });
