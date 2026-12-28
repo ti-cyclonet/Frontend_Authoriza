@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { AddContractComponent } from './add-contract.component';
 import { UserService } from '../../../shared/services/user/user.service';
@@ -34,7 +34,7 @@ describe('AddContractComponent · valor del contrato', () => {
   };
 
   beforeEach(async () => {
-    contracts = jasmine.createSpyObj('ContractService', ['createContract', 'validateCodePrefix']);
+    contracts = jasmine.createSpyObj('ContractService', ['createContract', 'validateCodePrefix', 'checkPartnerCode']);
     contracts.createContract.and.returnValue(of({} as any));
     await TestBed.configureTestingModule({
       imports: [AddContractComponent],
@@ -119,6 +119,30 @@ describe('AddContractComponent · valor del contrato', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.innerText).toContain('Paquete no encontrado');
   });
+
+  it('código de socio: opcional, se revisa y se envía', fakeAsync(() => {
+    contracts.checkPartnerCode.and.callFake((code: string) => of(code === 'SC-0001' ? { valid: true, name: 'Distribuidora Caribe' } : { valid: false }));
+    choose(onprem);
+    write('2400000');
+    const type = (code: string) => {
+      const el = fixture.nativeElement.querySelector('#partner-code') as HTMLInputElement;
+      el.value = code; el.dispatchEvent(new Event('input'));
+      fixture.detectChanges(); tick(500); fixture.detectChanges();
+    };
+    const note = () => fixture.nativeElement.querySelector('#partner-code-help').innerText;
+    type('SC-9999');
+    expect(note()).toContain('no existe');
+    expect(send().disabled).toBeTrue();
+    type('');
+    expect(send().disabled).toBeFalse();
+    c.submitContract();
+    expect('partnerCode' in contracts.createContract.calls.mostRecent().args[0]).toBeFalse();
+    type('SC-0001');
+    expect(note()).toBe('Distribuidora Caribe');
+    c.submitContract();
+    expect(contracts.createContract.calls.mostRecent().args[0].partnerCode).toBe('SC-0001');
+    tick(5000);
+  }));
 
   it('el nombre no muestra «null» si faltan el segundo nombre o apellido', () => {
     choose(onprem);

@@ -482,6 +482,30 @@
 
               <app-payment-plan *ngIf="isBillable" [state]="payment" (optionChange)="onPaymentChange()"></app-payment-plan>
 
+              <div class="row mb-3" *ngIf="isBillable">
+                <div class="col-md-6">
+                  <label class="form-label" for="partner-code">{{ 'contracts.partnerCode' | translate }}</label>
+                  <input
+                    id="partner-code"
+                    type="text"
+                    class="form-control text-uppercase"
+                    maxlength="20"
+                    placeholder="SC-0001"
+                    autocomplete="off"
+                    aria-describedby="partner-code-help"
+                    [formControl]="partnerCode"
+                  />
+                  <small
+                    id="partner-code-help"
+                    aria-live="polite"
+                    [class.text-muted]="partnerCheck !== 'valid' && partnerCheck !== 'invalid'"
+                    [class.text-success]="partnerCheck === 'valid'"
+                    [class.text-danger]="partnerCheck === 'invalid'"
+                    >{{ partnerCheck === 'valid' ? partnerName : ('contracts.partnerCode.' + partnerCheck | translate) }}</small
+                  >
+                </div>
+              </div>
+
               <!-- Campos exclusivos de InOut (código de materiales + sector empresarial) -->
               <ng-container *ngIf="selectedPackage?.targetApplication === 'Inout'">
               <div class="row mb-3">
@@ -599,7 +623,7 @@
               class="btn btn-outline-dark btn-sm ms-4 btn-fixed-width"
               data-bs-toggle="tooltip"
               title="Send"
-              [disabled]="contractForm.invalid || paymentInvalid || codePrefixError"
+              [disabled]="contractForm.invalid || paymentInvalid || partnerInvalid || codePrefixError"
               (click)="submitContract()"
             >
               <span class="d-none d-md-inline">{{ 'contracts.send' | translate }}</span>
