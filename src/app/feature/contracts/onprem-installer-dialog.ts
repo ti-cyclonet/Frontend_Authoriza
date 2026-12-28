@@ -2,18 +2,24 @@ import { firstValueFrom } from 'rxjs';
 import Swal from 'sweetalert2';
 import { Contract } from '../../shared/model/contract.model';
 import {
+  InstallerDeliverBody,
   InstallerDelivery,
   InstallerStatus,
   OnpremInstallerService,
 } from '../../shared/services/contracts/onprem-installer.service';
+import { codigo, dia, downloadText, errorText, esc, ico, opHeader } from './onprem-trial-dialog';
 
-const esc = (t: unknown) =>
-  String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-
-const fecha = (iso: string | null | undefined) =>
-  iso ? new Date(iso).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+const fechaHora = (iso: string) => new Date(iso).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
 
 const mb = (bytes: number) => `${Math.round((bytes || 0) / 1048576)} MB`;
+
+/** Código comparable, igual que en el servidor: sin guiones, O→0 e I/L→1. */
+export const normalizeCode = (c: string) =>
+  String(c || '').toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+
+/** El código escrito es de un servidor distinto al autorizado en el contrato. */
+export const isServerChange = (saved: string | null, typed: string) =>
+  !!saved && !!normalizeCode(typed) && normalizeCode(saved) !== normalizeCode(typed);
 
 /** Solo los contratos de InOut activos pueden recibir el instalador en sitio. */
 export function canOfferInstaller(c: Contract | null): boolean {
@@ -21,33 +27,26 @@ export function canOfferInstaller(c: Contract | null): boolean {
 }
 
 function historyHtml(st: InstallerStatus): string {
-  if (!st.history?.length) return '<p class="text-muted small mb-0">Este contrato aún no ha recibido instaladores.</p>';
-  const rows = st.history
+  if (!st.history?.length) return `<div class="op-empty">${ico('inbox')} Este contrato aún no ha recibido instaladores.</div>`;
+  const items = st.history
     .slice(0, 5)
-    .map((h) => `<tr><td>${esc(fecha(h.createdAt))}</td><td>${esc(h.version)}</td><td>${esc(h.requestedBy || '—')}</td><td>${esc(fecha(h.licenseValidUntil).split(',')[0])}</td></tr>`)
+    .map((h) => {
+      const licencia = h.licenseValidUntil
+        ? `<span class="op-chip op-chip-ok">Licencia hasta ${esc(dia(h.licenseValidUntil))}</span>`
+        : '<span class="op-chip op-chip-off">Solo instalador</span>';
+      return `<li>
+        <div class="op-hist-main"><strong>Versión ${esc(h.version)}</strong><span>${h.installationCode ? `<code>${esc(codigo(h.installationCode))}</code> · ` : ''}${esc(h.requestedBy || '—')}</span></div>
+        <div class="op-hist-meta">${licencia}<small>${esc(dia(h.createdAt))}</small></div>
+      </li>`;
+    })
     .join('');
-  return `<table class="table table-sm small mb-0"><thead><tr><th>Entregado</th><th>Versión</th><th>Por</th><th>Licencia hasta</th></tr></thead><tbody>${rows}</tbody></table>`;
-}
-
-function errorText(e: any): string {
-  return e?.error?.message || e?.message || 'No se pudo completar la operación.';
-}
-
-function downloadText(fileName: string, content: string) {
-  const blob = new Blob([content], { type: 'application/octet-stream' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  return `<ul class="op-hist">${items}</ul>`;
 }
 
 /**
- * "Descargar instalador" de un contrato de InOut en sitio: muestra si se puede
- * entregar (activo y al día), deja elegir versión y vigencia de la licencia, y
- * entrega el enlace firmado (vence en 24–48 h) más el archivo .lic.
+ * Instalador y licencia de un contrato de InOut en sitio (activo y al día).
+ * Son dos pasos: primero se entrega el instalador y, cuando el cliente tiene el
+ * código de su servidor, se emite la licencia, que solo sirve en ese servidor.
  */
 export async function openInstallerDialog(contract: Contract, service: OnpremInstallerService): Promise<void> {
   let st: InstallerStatus;
@@ -69,66 +68,127 @@ export async function openInstallerDialog(contract: Contract, service: OnpremIns
   }
 
   const options = st.versions
-    .map((v) => `<option value="${esc(v.version)}"${v.version === st.latest ? ' selected' : ''}>${esc(v.version)} · ${esc(fecha(v.fecha).split(',')[0])}${v.version === st.latest ? ' (última)' : ''}</option>`)
+    .map((v) => `<option value="${esc(v.version)}"${v.version === st.latest ? ' selected' : ''}>${esc(v.version)} · ${esc(dia(v.fecha))}${v.version === st.latest ? ' (última)' : ''}</option>`)
     .join('');
-  const notes = Object.fromEntries(st.versions.map((v) => [v.version, v.notas || '']));
+  const notes = Object.fromEntries(st.versions.map((v) => [v.version, v.notas || 'Sin notas.']));
+  const saved = st.installationCode;
+  const val = (id: string) => ((document.getElementById(id) as HTMLInputElement | HTMLSelectElement).value || '').trim();
+
+  const deliver = async (body: InstallerDeliverBody): Promise<InstallerDelivery | false> => {
+    try {
+      return await firstValueFrom(service.deliver(contract.id, { version: val('inst-version'), ...body }));
+    } catch (e) {
+      Swal.showValidationMessage(esc(errorText(e)));
+      return false;
+    }
+  };
 
   const form = await Swal.fire({
-    title: 'Descargar instalador de InOut en sitio',
-    width: 640,
+    width: 720,
+    customClass: {
+      popup: 'op-popup',
+      confirmButton: 'op-btn op-btn-primary',
+      denyButton: 'op-btn op-btn-outline',
+      cancelButton: 'op-btn op-btn-ghost',
+      actions: 'op-actions',
+    },
+    buttonsStyling: false,
     html: `
-      <div class="text-start">
-        <p class="small mb-2">Contrato <strong>${esc(st.contractCode)}</strong> · activo y al día.</p>
-        <label class="form-label small mb-1" for="inst-version">Versión</label>
-        <select id="inst-version" class="form-select form-select-sm mb-2">${options}</select>
-        <pre id="inst-notas" class="small bg-light p-2 rounded" style="white-space:pre-wrap;max-height:8rem;overflow:auto">${esc(notes[st.latest || ''] || 'Sin notas.')}</pre>
-        <label class="form-label small mb-1" for="inst-hasta">Licencia válida hasta</label>
-        <input id="inst-hasta" type="date" class="form-control form-control-sm mb-1" value="${esc(st.suggestedValidUntil || '')}">
-        <p class="small text-muted mb-2">${st.suggestedValidUntil ? 'Sugerido: fin del último periodo pagado.' : 'Sin periodo pagado vigente: indica la fecha.'} Se genera un archivo .lic con el plan del contrato.</p>
-        <p class="small text-muted mb-2">El enlace de descarga vence en ${esc(st.urlHours)} horas y la entrega queda registrada.</p>
-        <hr>${historyHtml(st)}
+      ${opHeader('InOut en sitio', 'Instalador y licencia', `Contrato <strong>${esc(st.contractCode)}</strong> · activo y al día`)}
+      <div class="op-body">
+        <div class="op-steps">
+          <section class="op-step ${saved ? '' : 'op-step-active'}">
+            <div class="op-step-num">1</div>
+            <div class="op-step-body">
+              <div class="op-step-title">Instalador</div>
+              <label class="op-label" for="inst-version">Versión</label>
+              <select id="inst-version" class="op-input">${options}</select>
+              <p id="inst-notas" class="op-help" style="white-space:pre-wrap;max-height:6rem;overflow:auto">${esc(notes[st.latest || ''] || 'Sin notas.')}</p>
+              <p class="op-help">¿Aún no ha instalado? Usa <strong>Solo el instalador</strong>. El enlace vence en ${esc(st.urlHours)} horas.</p>
+            </div>
+          </section>
+          <section class="op-step ${saved ? 'op-step-active' : ''}">
+            <div class="op-step-num">2</div>
+            <div class="op-step-body">
+              <div class="op-step-title">Licencia</div>
+              <label class="op-label" for="inst-code">Código de la instalación</label>
+              <input id="inst-code" class="op-input op-input-code" placeholder="7K2M-QX9D-4HVA-R8TN" maxlength="24" autocomplete="off" value="${esc(saved || '')}">
+              <p class="op-help">${saved ? 'Servidor autorizado en este contrato.' : 'Lo muestran <code>instalar.sh</code>, <code>sh scripts/licencia.sh</code> o la pantalla Licencia de InOut.'} La licencia solo funciona en ese servidor.</p>
+              <div id="inst-cambio" hidden>
+                <label class="op-alert op-alert-warn"><input id="inst-cambio-ok" type="checkbox"><span>El cliente cambió de servidor. La licencia anterior sigue funcionando en <code>${esc(saved || '')}</code> hasta que venza.</span></label>
+              </div>
+              <label class="op-label" for="inst-hasta">Válida hasta</label>
+              <input id="inst-hasta" type="date" class="op-input" value="${esc(st.suggestedValidUntil || '')}">
+              <p class="op-help">${st.suggestedValidUntil ? 'Sugerido: fin del último periodo pagado.' : 'Sin periodo pagado vigente: indica la fecha.'}</p>
+            </div>
+          </section>
+        </div>
+        <details class="op-details" ${st.history.length ? '' : 'open'}>
+          <summary>${ico('clock-history')} Últimas entregas <span class="op-count">${st.history.length}</span></summary>
+          ${historyHtml(st)}
+        </details>
       </div>`,
     showCancelButton: true,
-    confirmButtonText: 'Generar enlace y licencia',
+    showDenyButton: true,
+    confirmButtonText: `${ico('key-fill')} Emitir licencia`,
+    denyButtonText: `${ico('cloud-arrow-down')} Solo el instalador`,
     cancelButtonText: 'Cancelar',
+    focusConfirm: false,
     didOpen: () => {
       const sel = document.getElementById('inst-version') as HTMLSelectElement;
-      const pre = document.getElementById('inst-notas')!;
-      sel.addEventListener('change', () => (pre.textContent = notes[sel.value] || 'Sin notas.'));
+      sel.addEventListener('change', () => (document.getElementById('inst-notas')!.textContent = notes[sel.value]));
+      const code = document.getElementById('inst-code') as HTMLInputElement;
+      code.addEventListener('input', () => {
+        document.getElementById('inst-cambio')!.hidden = !isServerChange(saved, code.value);
+        (document.getElementById('inst-cambio-ok') as HTMLInputElement).checked = false;
+      });
     },
+    preDeny: () => deliver({}),
     preConfirm: async () => {
-      const version = (document.getElementById('inst-version') as HTMLSelectElement).value;
-      const validUntil = (document.getElementById('inst-hasta') as HTMLInputElement).value;
+      const installationCode = val('inst-code');
+      const validUntil = val('inst-hasta');
+      if (!installationCode) {
+        Swal.showValidationMessage('Escribe el código de la instalación. Si el cliente aún no ha instalado, usa «Solo el instalador».');
+        return false;
+      }
       if (!validUntil) {
         Swal.showValidationMessage('Indica hasta cuándo vale la licencia.');
         return false;
       }
-      try {
-        return await firstValueFrom(service.deliver(contract.id, { version, validUntil }));
-      } catch (e) {
-        Swal.showValidationMessage(errorText(e));
+      const changeInstallation = isServerChange(saved, installationCode);
+      if (changeInstallation && !(document.getElementById('inst-cambio-ok') as HTMLInputElement).checked) {
+        Swal.showValidationMessage('Confirma que el cliente cambió de servidor.');
         return false;
       }
+      return deliver({ validUntil, installationCode, ...(changeInstallation ? { changeInstallation } : {}) });
     },
   });
-  if (!form.isConfirmed || !form.value) return;
+  if (form.isDismissed || !form.value) return;
 
   const r = form.value as InstallerDelivery;
-  downloadText(r.license.fileName, r.license.content);
+  if (r.license) downloadText(r.license.fileName, r.license.content);
+  const licencia = r.license
+    ? `<div class="op-alert op-alert-ok">${ico('check-circle-fill')} Se descargó <strong>${esc(r.license.fileName)}</strong>.</div>
+       <dl class="op-dl">
+         <dt>Instalación</dt><dd><code>${esc(r.license.installationCode)}</code></dd>
+         <dt>Vigencia</dt><dd>Hasta el ${esc(dia(r.license.validUntil))}</dd>
+       </dl>
+       <p class="op-help">Envíasela al cliente. Se instala en InOut › Licencia o con <code>sh scripts/licencia.sh archivo.lic</code>.</p>`
+    : `<p class="op-help">Envía el enlace al cliente. Al terminar <code>instalar.sh</code> verá el <strong>código de la instalación</strong>: con él vuelves aquí y emites su licencia.</p>`;
   await Swal.fire({
-    icon: 'success',
-    title: `Instalador ${esc(r.version)} listo`,
-    width: 680,
-    html: `
-      <div class="text-start small">
-        <p>Se descargó la licencia <strong>${esc(r.license.fileName)}</strong> (válida hasta ${esc(fecha(r.license.validUntil).split(',')[0])}).</p>
-        <p class="mb-1"><a class="btn btn-primary btn-sm" href="${esc(r.url)}" target="_blank" rel="noopener">Descargar ${esc(r.fileName)} (${esc(mb(r.bytes))})</a>
-        ${r.signatureUrl ? `<a class="btn btn-outline-secondary btn-sm ms-1" href="${esc(r.signatureUrl)}" target="_blank" rel="noopener">Firma (.firma)</a>` : ''}</p>
-        <p class="text-muted">El enlace vence el ${esc(fecha(r.urlExpiresAt))}. No lo compartas: cualquiera con el enlace puede descargar mientras esté vigente.</p>
-        <p class="mb-1">SHA-256 para comprobar el archivo:</p>
-        <code style="word-break:break-all">${esc(r.sha256)}</code>
-        <p class="text-muted mt-2 mb-0">Instalación: ver INSTALACION.md dentro del paquete.</p>
+    width: 640,
+    customClass: { popup: 'op-popup', confirmButton: 'op-btn op-btn-primary' },
+    buttonsStyling: false,
+    html: `${opHeader(r.license ? 'Licencia emitida' : 'Instalador generado', `InOut en sitio ${r.version}`, `Contrato <strong>${esc(st.contractCode)}</strong>`)}
+      <div class="op-body">
+        ${licencia}
+        <label class="op-label" for="inst-url">Enlace del instalador <small>${esc(mb(r.bytes))} · vence el ${esc(fechaHora(r.urlExpiresAt))}</small></label>
+        <div class="op-copy"><input id="inst-url" class="op-input" readonly value="${esc(r.url)}" onclick="this.select()"></div>
+        <a class="op-link" href="${esc(r.url)}" target="_blank" rel="noopener">${ico('cloud-arrow-down')} Descargar ${esc(r.fileName)}</a>
+        ${r.signatureUrl ? `<a class="op-link" href="${esc(r.signatureUrl)}" target="_blank" rel="noopener">${ico('patch-check')} Firma del paquete</a>` : ''}
+        <p class="op-help">Cualquiera con el enlace puede descargar mientras esté vigente.</p>
+        <p class="op-hash">SHA-256 <code>${esc(r.sha256)}</code></p>
       </div>`,
-    confirmButtonText: 'Cerrar',
+    confirmButtonText: 'Listo',
   });
 }
