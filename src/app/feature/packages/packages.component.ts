@@ -24,6 +24,10 @@ import { CurrencyFormatPipe } from '../../shared/pipes/custom-currency.pipe';
 })
 export class PackagesComponent implements OnInit {
   packages: Package[] = [];
+  /** Aplicaciones con planes, para los botones de filtro. */
+  appFilters: { key: string; label: string; count: number }[] = [];
+  /** Aplicación elegida (en minúsculas) o null para todas. */
+  appFilter: string | null = null;
   showAddPackageModal: boolean = false;
   showViewModal: boolean = false;
   showEditModal: boolean = false;
@@ -60,9 +64,39 @@ export class PackagesComponent implements OnInit {
     this.packageService.getAllPackages().subscribe({
       next: (data) => {
         this.packages = data;
+        this.buildAppFilters();
       },
       error: (err) => console.error('Error fetching packages:', err),
     });
+  }
+
+  private appKey(pkg: Package): string {
+    return (pkg.targetApplication || '').trim().toLowerCase();
+  }
+
+  private buildAppFilters() {
+    const names: Record<string, string> = { inout: 'InOut', kiri: 'Kiri Finance', factonet: 'FactoNet' };
+    const groups = new Map<string, { key: string; label: string; count: number }>();
+    for (const pkg of this.packages) {
+      const key = this.appKey(pkg);
+      const group = groups.get(key)
+        || { key, label: names[key] || pkg.targetApplication?.trim() || this.translationService.translate('packages.noApp'), count: 0 };
+      group.count++;
+      groups.set(key, group);
+    }
+    this.appFilters = [...groups.values()].sort((a, b) => a.label.localeCompare(b.label));
+    // Al editar o eliminar, la app filtrada o la página pueden quedar sin paquetes
+    if (this.appFilter !== null && !groups.has(this.appFilter)) this.appFilter = null;
+    this.currentPage = Math.max(1, Math.min(this.currentPage, this.totalPages));
+  }
+
+  setAppFilter(key: string | null) {
+    this.appFilter = key;
+    this.currentPage = 1;
+  }
+
+  get filteredPackages(): Package[] {
+    return this.appFilter === null ? this.packages : this.packages.filter((p) => this.appKey(p) === this.appFilter);
   }
 
   get paginatedPackages(): Package[] {
@@ -76,13 +110,13 @@ export class PackagesComponent implements OnInit {
       (this.viewMode === 'list'
         ? this.itemsPerPageList
         : this.itemsPerPageCards);
-    return this.packages.slice(startIndex, endIndex);
+    return this.filteredPackages.slice(startIndex, endIndex);
   }
 
   get totalPages(): number {
     const itemsPerPage =
       this.viewMode === 'list' ? this.itemsPerPageList : this.itemsPerPageCards;
-    return Math.ceil(this.packages.length / itemsPerPage);
+    return Math.ceil(this.filteredPackages.length / itemsPerPage);
   }
 
   changePage(page: number) {

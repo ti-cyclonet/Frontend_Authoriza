@@ -26,7 +26,7 @@
   <!-- Vista Tabla / Tarjetas -->
   <div class="content-section">
     <div class="table-header">
-      <h5>{{ 'packages.showing' | translate }} {{ paginatedPackages.length }} {{ 'packages.of' | translate }} {{ packages.length }} {{ 'packages.packages' | translate }}</h5>
+      <h5>{{ 'packages.showing' | translate }} {{ paginatedPackages.length }} {{ 'packages.of' | translate }} {{ filteredPackages.length }} {{ 'packages.packages' | translate }}</h5>
       <div class="view-toggle">
         <button class="toggle-btn" [class.active]="viewMode === 'list'" (click)="setView('list')" title="{{ 'packages.listView' | translate }}">
           <svg viewBox="0 0 16 16" fill="currentColor">
@@ -39,6 +39,16 @@
           </svg>
         </button>
       </div>
+    </div>
+
+    <!-- Filtro por aplicación -->
+    <div class="app-filters" role="group" [attr.aria-label]="'packages.filterByApp' | translate" *ngIf="appFilters.length > 1">
+      <button type="button" class="app-filter" [class.active]="appFilter === null" [attr.aria-pressed]="appFilter === null" (click)="setAppFilter(null)">
+        {{ 'packages.all' | translate }} <span>{{ packages.length }}</span>
+      </button>
+      <button type="button" class="app-filter" *ngFor="let a of appFilters" [class.active]="appFilter === a.key" [attr.aria-pressed]="appFilter === a.key" (click)="setAppFilter(a.key)">
+        {{ a.label }} <span>{{ a.count }}</span>
+      </button>
     </div>
 
     <!-- Vista Lista -->
