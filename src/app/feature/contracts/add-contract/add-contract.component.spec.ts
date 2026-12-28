@@ -20,6 +20,11 @@ describe('AddContractComponent · valor del contrato', () => {
   const help = () => (fixture.nativeElement.querySelector('#contract-value-help') as HTMLElement).innerText.replace(/\s+/g, ' ').trim();
   const send = () => fixture.nativeElement.querySelector('#sendBtn') as HTMLButtonElement;
   const write = (value: string) => { input().value = value; input().dispatchEvent(new Event('input')); fixture.detectChanges(); };
+  const pick = (option: string) => {
+    (fixture.nativeElement.querySelector(`.pp-option input[value="${option}"]`) as HTMLInputElement).click();
+    fixture.detectChanges();
+    fixture.detectChanges();
+  };
   const choose = (pkg: any) => {
     c.selectedUser = { id: 'u-1', strUserName: 'a@x.co' } as any;
     c.onSelectPackage(pkg);
@@ -50,29 +55,51 @@ describe('AddContractComponent · valor del contrato', () => {
     choose(onprem);
     expect(input().value).toBe('');
     expect(send().disabled).toBeTrue();
-    expect(help()).toContain('escribe el valor anual pactado');
+    expect(help()).toContain('escribe el valor pactado');
     write('0');
     expect(send().disabled).toBeTrue();
     write('2400000');
-    expect(help()).toContain('$ 200.000 COP');
+    expect(fixture.nativeElement.querySelector('app-payment-plan').innerText).toContain('$ 200.000 COP');
     expect(send().disabled).toBeFalse();
     c.submitContract();
-    expect(contracts.createContract.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ packageId: 'onp', value: 2400000 }));
+    const sent = contracts.createContract.calls.mostRecent().args[0];
+    expect(sent).toEqual(jasmine.objectContaining({ packageId: 'onp', value: 2400000, mode: 'MONTHLY', payday: 1 }));
+    expect('paymentPlan' in sent).toBeFalse();
   });
 
-  it('un plan con precio lo sugiere, y se puede cambiar', async () => {
+  it('anticipo del 50 % y saldo: envía las cuotas pactadas', () => {
+    choose(onprem);
+    write('2400000');
+    pick('ADVANCE');
+    expect(fixture.nativeElement.querySelectorAll('.pp-row').length).toBe(4);
+    c.submitContract();
+    expect(contracts.createContract.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({
+      mode: 'ANNUAL',
+      paymentPlan: { type: 'ADVANCE', installments: [
+        { dueDate: '2027-01-01', amount: 1200000 }, { dueDate: '2027-02-01', amount: 400000 },
+        { dueDate: '2027-03-01', amount: 400000 }, { dueDate: '2027-04-01', amount: 400000 }] },
+    }));
+  });
+
+  it('no deja enviar si las cuotas no suman el valor', () => {
+    choose(onprem);
+    write('2400000');
+    pick('CUSTOM');
+    expect(send().disabled).toBeFalse();
+    const amount = fixture.nativeElement.querySelector('.pp-money input') as HTMLInputElement;
+    amount.value = '1000000'; amount.dispatchEvent(new Event('input')); fixture.detectChanges();
+    expect(send().disabled).toBeTrue();
+    expect(fixture.nativeElement.querySelector('.pp-problem').innerText).toContain('$ 1.400.000 COP');
+  });
+
+  it('un plan con precio lo sugiere, y se puede cambiar', () => {
     choose(pro);
     expect(Number(input().value)).toBe(119900 * 12);
-    c.contractForm.get('mode')!.setValue('ANNUAL');
-    await Promise.resolve();
-    fixture.detectChanges();
+    pick('FULL');
     expect(Number(input().value)).toBe(1366800);
     write('1000000');
-    c.contractForm.get('mode')!.setValue('SEMIANNUAL');
-    await Promise.resolve();
-    fixture.detectChanges();
+    pick('INSTALLMENTS');
     expect(Number(input().value)).toBe(1000000);
-    expect(help()).toContain('$ 500.000 COP');
   });
 
   it('un plan que no se factura queda en cero', () => {

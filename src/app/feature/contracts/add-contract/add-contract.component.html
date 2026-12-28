@@ -264,7 +264,7 @@
                     <app-icon name="x-circle" size="16"></app-icon>
                   </button>
                 </div>
-                <small *ngIf="searchPackage.value && filteredPackages.length === 0" class="text-muted" style="font-size: 0.7rem">
+                <small *ngIf="searchPackage.value && !loadingPackages && filteredPackages.length === 0" class="text-muted" style="font-size: 0.7rem">
                     {{ 'contracts.packageNotFound' | translate }}
                   </small>
               </div>
@@ -344,7 +344,7 @@
                 *ngIf="filteredPackages.length === 0"
                 class="text-center text-muted mt-3"
               >
-                {{ 'contracts.noPackagesAvailable' | translate }}
+                {{ (loadingPackages ? 'common.loading' : 'contracts.noPackagesAvailable') | translate }}
               </div>
 
               <!-- Paginación -->
@@ -442,7 +442,7 @@
             <form [formGroup]="contractForm" class="mt-3">
               <div class="row mb-3">
                 <div class="col-md-6">
-                  <label class="form-label" for="contract-value">{{ 'contracts.contractValueYear' | translate }}</label>
+                  <label class="form-label" for="contract-value">{{ (payment.isPlan ? 'contracts.contractValueTotal' : 'contracts.contractValueYear') | translate }}</label>
                   <div class="input-group">
                     <span class="input-group-text">$</span>
                     <input
@@ -457,36 +457,12 @@
                     />
                   </div>
                   <small id="contract-value-help" class="d-block mt-1" [ngClass]="valueMissing ? 'text-danger' : 'text-muted'">
+                    <ng-container *ngIf="!valueMissing && isBillable">{{ contractForm.value.value | customCurrency }} {{ 'contracts.beforeTax' | translate }}</ng-container>
                     <ng-container *ngIf="valueMissing">{{ 'contracts.valueRequired' | translate }}</ng-container>
-                    <ng-container *ngIf="!valueMissing && selectedPackage?.isBillable === false">{{ 'contracts.notBillable' | translate }}</ng-container>
-                    <ng-container *ngIf="!valueMissing && selectedPackage?.isBillable !== false">
-                      {{ 'contracts.perInvoice.' + contractForm.value.mode | translate }}
-                      <b>{{ invoiceValue | customCurrency }}</b> {{ 'contracts.beforeTax' | translate }}
-                    </ng-container>
+                    <ng-container *ngIf="!valueMissing && !isBillable">{{ 'contracts.notBillable' | translate }}</ng-container>
                   </small>
                 </div>
 
-                <div class="col-md-6">
-                  <label class="form-label">{{ 'contracts.mode' | translate }}</label>
-                  <select class="form-select" formControlName="mode">
-                    <option value="MONTHLY">{{ 'contracts.monthly' | translate }}</option>
-                    <option value="SEMIANNUAL">{{ 'contracts.semiannual' | translate }}</option>
-                    <option value="ANNUAL">{{ 'contracts.annual' | translate }}</option>
-                  </select>
-                </div>
-              </div>
-
-              <div class="row mb-3">
-                <div class="col-md-6">
-                  <label class="form-label">{{ 'contracts.payday' | translate }}</label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="31"
-                    class="form-control"
-                    formControlName="payday"
-                  />
-                </div>
                 <div class="col-md-6">
                   <label class="form-label">{{ 'contracts.status' | translate }}</label>
                   <select class="form-select" formControlName="status">
@@ -518,6 +494,8 @@
                   />
                 </div>
               </div>
+
+              <app-payment-plan *ngIf="isBillable" [state]="payment" (optionChange)="onPaymentChange()"></app-payment-plan>
 
               <!-- Campos exclusivos de InOut (código de materiales + sector empresarial) -->
               <ng-container *ngIf="selectedPackage?.targetApplication === 'Inout'">
@@ -636,7 +614,7 @@
               class="btn btn-outline-dark btn-sm ms-4 btn-fixed-width"
               data-bs-toggle="tooltip"
               title="Send"
-              [disabled]="contractForm.invalid || codePrefixError"
+              [disabled]="contractForm.invalid || paymentInvalid || codePrefixError"
               (click)="submitContract()"
             >
               <span class="d-none d-md-inline">{{ 'contracts.send' | translate }}</span>
