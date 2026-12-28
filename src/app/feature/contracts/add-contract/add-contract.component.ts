@@ -27,12 +27,11 @@ import {
   ContractStatus,
   CreateContractDto,
 } from '../../../shared/services/contracts/contract.service';
-import { Contract } from '../../../shared/model/contract.model';
 import Swal from 'sweetalert2';
 import { CurrencyFormatPipe } from '../../../shared/pipes/custom-currency.pipe';
 import { TranslationService } from '../../../shared/services/translation.service';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
-import { debounceTime, distinctUntilChanged } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, of, switchMap, tap } from 'rxjs';
 import { PaymentPlanComponent } from '../payment-plan/payment-plan.component';
 import { PaymentPlanState, termMonths } from '../payment-plan/payment-plan-state';
 
@@ -96,6 +95,11 @@ export class AddContractComponent implements OnInit {
   alphabet: string[] = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
   codePrefixError: string = '';
 
+  partnerCode = new FormControl<string>('', { nonNullable: true });
+  /** error = no se pudo consultar: el servidor lo revisa al enviar. */
+  partnerCheck: 'none' | 'checking' | 'valid' | 'invalid' | 'error' = 'none';
+  partnerName = '';
+
   constructor(
     private fb: FormBuilder,
     private cdr: ChangeDetectorRef,
@@ -146,6 +150,19 @@ export class AddContractComponent implements OnInit {
     }
     this.contractForm.valueChanges.subscribe(() => this.syncPayment());
 
+    this.partnerCode.valueChanges
+      .pipe(
+        tap((code) => { this.partnerCheck = code.trim() ? 'checking' : 'none'; }),
+        debounceTime(400),
+        switchMap((code) => code.trim()
+          ? this.contractService.checkPartnerCode(code.trim()).pipe(catchError(() => of(null)))
+          : of(undefined)),
+      )
+      .subscribe((r) => {
+        this.partnerCheck = r === undefined ? 'none' : r === null ? 'error' : r.valid ? 'valid' : 'invalid';
+        this.partnerName = r?.name ?? '';
+      });
+
     // Validar prefijo con debounce
     this.contractForm.valueChanges
       .pipe(
@@ -185,6 +202,10 @@ export class AddContractComponent implements OnInit {
 
   get isBillable(): boolean {
     return this.selectedPackage?.isBillable !== false;
+  }
+
+  get partnerInvalid(): boolean {
+    return this.isBillable && (this.partnerCheck === 'checking' || this.partnerCheck === 'invalid');
   }
 
   get paymentInvalid(): boolean {
@@ -274,6 +295,13 @@ export class AddContractComponent implements OnInit {
 
       return fields.some((f) => f.toLowerCase().includes(q));
     });
+  }
+
+  /** El segundo nombre y el segundo apellido son opcionales. */
+  get selectedUserName(): string {
+    const np = this.selectedUser?.basicData?.naturalPersonData;
+    if (!np) return this.selectedUser?.basicData?.legalEntityData?.businessName ?? '';
+    return [np.firstName, np.secondName, np.firstSurname, np.secondSurname].filter(Boolean).join(' ');
   }
 
   cancelSelection(): void {
@@ -418,7 +446,7 @@ export class AddContractComponent implements OnInit {
       return;
     }
 
-    if (this.contractForm.invalid || this.paymentInvalid) {
+    if (this.contractForm.invalid || this.paymentInvalid || this.partnerInvalid) {
       this.contractForm.markAllAsTouched();
       Swal.fire({
         icon: 'error',
@@ -442,11 +470,23 @@ export class AddContractComponent implements OnInit {
       status: formValues.status || ContractStatus.DRAFT,
       codePrefix: this.getCodePreview() || undefined,
       businessSector: formValues.businessSector,
+      ...(this.isBillable && this.partnerCode.value.trim() ? { partnerCode: this.partnerCode.value.trim() } : {}),
     };
 
     this.contractService.createContract(payload).subscribe({
-      next: (response: Contract) => {
+      next: (response) => {
         this.showStepIcons(true, true, true);
+
+        // El contrato quedó creado, pero el socio no recibe comisión por él
+        if (response?.partner && !response.partner.applied) {
+          Swal.fire({
+            icon: 'warning',
+            title: this.translationService.translate('contracts.contractCreated'),
+            text: `${this.translationService.translate('contracts.partnerNotApplied')} ${response.partner.reason ?? ''}`.trim(),
+            willClose: () => this.close.emit(),
+          });
+          return;
+        }
 
         Swal.fire({
           icon: 'success',

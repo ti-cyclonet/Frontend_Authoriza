@@ -29,6 +29,7 @@ export interface CreateContractDto {
   status: ContractStatus;
   codePrefix?: string;
   businessSector?: string;
+  partnerCode?: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -64,6 +65,10 @@ export class ContractService {
 
   updateContract(contractId: string, data: any): Observable<any> {
     return this.http.patch<any>(`${this.contractsUrl}/${contractId}`, data);
+  }
+
+  checkPartnerCode(code: string): Observable<{ valid: boolean; name?: string }> {
+    return this.http.get<{ valid: boolean; name?: string }>(`${this.baseApiUrl}/business-partners/check`, { params: { code } });
   }
 
   validateCodePrefix(codePrefix: string): Observable<{ isAvailable: boolean; message?: string }> {
