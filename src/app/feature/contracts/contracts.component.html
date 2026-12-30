@@ -48,13 +48,38 @@
           <input type="text" [(ngModel)]="searchTerm" (input)="onSearch()" placeholder="Buscar por usuario, paquete o código...">
           <button *ngIf="searchTerm" class="clear-btn" (click)="searchTerm = ''; onSearch()">×</button>
         </div>
-        <select class="status-filter" (change)="onStatusChange($any($event.target).value)">
+        <select class="status-filter" [class.is-set]="selectedStatus" [(ngModel)]="selectedStatus" (ngModelChange)="applyFilters()" [attr.aria-label]="getTranslation('contracts.status')">
           <option value="">{{ getTranslation('contracts.allStatuses') }}</option>
-          <option *ngFor="let status of statuses" [value]="status">
-            {{ getStatusTranslation(status) }}
-          </option>
+          <option *ngFor="let status of statuses" [value]="status">{{ getStatusTranslation(status) }}</option>
         </select>
+        <select class="status-filter" [class.is-set]="selectedApp" [(ngModel)]="selectedApp" (ngModelChange)="applyFilters()" [attr.aria-label]="getTranslation('contracts.allApps')">
+          <option value="">{{ getTranslation('contracts.allApps') }}</option>
+          <option *ngFor="let a of appOptions" [value]="a.key">{{ a.label }}</option>
+        </select>
+        <select class="status-filter" [class.is-set]="selectedPayment" [(ngModel)]="selectedPayment" (ngModelChange)="applyFilters()" [attr.aria-label]="getTranslation('contracts.payday')">
+          <option value="">{{ getTranslation('contracts.allPayments') }}</option>
+          <option *ngFor="let m of paymentOptions" [value]="m">{{ paymentOptionLabel(m) }}</option>
+        </select>
+        <select class="status-filter" [class.is-set]="selectedBilling" [(ngModel)]="selectedBilling" (ngModelChange)="applyFilters()" [attr.aria-label]="getTranslation('contracts.value')">
+          <option value="">{{ getTranslation('contracts.allValues') }}</option>
+          <option value="PAID">{{ getTranslation('contracts.paid') }}</option>
+          <option value="FREE">{{ getTranslation('contracts.free') }}</option>
+        </select>
+        <button type="button" class="clear-filters" *ngIf="hasFilters" (click)="clearFilters()">{{ getTranslation('contracts.clearFilters') }}</button>
       </div>
+    </div>
+
+    <!-- Filtro por novedad -->
+    <div class="novelty-filters" role="group" [attr.aria-label]="getTranslation('contracts.noveltyFilter')" *ngIf="noveltyTotal">
+      <button type="button" class="novelty-filter" [class.active]="!selectedNovelty" [attr.aria-pressed]="!selectedNovelty" (click)="selectedNovelty && setNovelty('')">
+        {{ getTranslation('contracts.all') }} <span>{{ contracts.length }}</span>
+      </button>
+      <button type="button" class="novelty-filter" [class.active]="selectedNovelty === 'ANY'" [attr.aria-pressed]="selectedNovelty === 'ANY'" (click)="setNovelty('ANY')">
+        {{ getTranslation('contracts.withNovelties') }} <span>{{ noveltyTotal }}</span>
+      </button>
+      <button type="button" class="novelty-filter" *ngFor="let o of noveltyOptions" [class.active]="selectedNovelty === o.type" [attr.aria-pressed]="selectedNovelty === o.type" (click)="setNovelty(o.type)">
+        <i class="dot" [class.high]="o.high" aria-hidden="true"></i>{{ o.label }} <span>{{ o.count }}</span>
+      </button>
     </div>
 
     <!-- Tabla -->
@@ -74,12 +99,24 @@
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let contract of pagedContracts">
+          <ng-container *ngFor="let contract of pagedContracts; let i = index">
+          <tr class="group-row" *ngIf="groupTitle(i) as group" [class.attention]="group === 'attention'">
+            <td colspan="9">{{ getTranslation('contracts.group.' + group) }} <span>{{ groupCount(group) }}</span></td>
+          </tr>
+          <tr [class.has-novelty]="contract.novelties?.length" [class.is-high]="isHigh(contract)">
             <td class="d-none d-md-table-cell">
               <span class="entity-code-badge" *ngIf="contract?.code; else noCode">{{ contract?.code }}</span>
               <ng-template #noCode><span class="text-muted">-</span></ng-template>
             </td>
-            <td class="user-cell">{{ contract.user.strUserName }}</td>
+            <td class="user-cell">
+              {{ contract.user.strUserName }}
+              <div class="novelties" *ngIf="contract.novelties?.length">
+                <span class="novelty" *ngFor="let n of contract.novelties" [class.high]="n.severity === 'high'">
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><use [attr.xlink:href]="'./assets/icons/bootstrap-icons.svg#' + (n.severity === 'high' ? 'exclamation-triangle-fill' : 'clock-fill')" /></svg>
+                  {{ noveltyLabel(n) }}
+                </span>
+              </div>
+            </td>
             <td class="d-none d-md-table-cell">{{ contract.package.name }}</td>
             <td class="d-none d-md-table-cell text-end">{{ contract.value | customCurrency }}</td>
             <td class="d-none d-lg-table-cell text-center">{{ paymentLabel(contract) }}</td>
@@ -104,6 +141,10 @@
                 </button>
               </div>
             </td>
+          </tr>
+          </ng-container>
+          <tr *ngIf="!filteredContracts.length && contracts.length">
+            <td colspan="9" class="empty-row">{{ getTranslation('contracts.empty') }}</td>
           </tr>
         </tbody>
       </table>
@@ -145,6 +186,9 @@
       </div>
     </div>
     <div class="view-body">
+      <div class="novelties view-novelties" *ngIf="selectedContract.novelties?.length">
+        <span class="novelty" *ngFor="let n of selectedContract.novelties" [class.high]="n.severity === 'high'">{{ noveltyLabel(n) }}</span>
+      </div>
       <div class="info-row"><span class="label">Usuario:</span><span class="value">{{ selectedContract.user.strUserName }}</span></div>
       <div class="info-row"><span class="label">Paquete:</span><span class="value">{{ selectedContract.package.name }}</span></div>
       <div class="info-row"><span class="label">Valor:</span><span class="value">{{ selectedContract.value | customCurrency }}</span></div>

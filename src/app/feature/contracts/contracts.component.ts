@@ -2,7 +2,8 @@ import { Component, OnInit } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { onQuickCreate } from '../../shared/utils/quick-create';
 import { FormsModule } from '@angular/forms';
-import { Contract } from '../../shared/model/contract.model';
+import { Contract, ContractNovelty, ContractNoveltyType } from '../../shared/model/contract.model';
+import { NOVELTY_TYPES, noveltiesFirst, noveltyFilterLabel, noveltyRank, noveltyText } from './contract-novelties';
 import { ContractService, ContractStatus } from '../../shared/services/contracts/contract.service';
 import { CommonModule } from '@angular/common';
 import { AddContractComponent } from './add-contract/add-contract.component';
@@ -38,7 +39,18 @@ export class ContractsComponent implements OnInit {
   ContractStatus = ContractStatus;
   statusOptions = Object.values(ContractStatus);
 
-  statuses: string[] = ['DRAFT', 'PENDING', 'ACTIVE', 'SUSPENDED', 'CANCELLED', 'EXPIRED', 'TERMINATED', 'RENEWED'];
+  // Las opciones de cada filtro salen de los contratos cargados: ninguna deja la lista vacía por sí sola.
+  statuses: string[] = [];
+  appOptions: { key: string; label: string }[] = [];
+  paymentOptions: string[] = [];
+  noveltyOptions: { type: ContractNoveltyType; label: string; count: number; high: boolean }[] = [];
+  noveltyTotal = 0;
+
+  selectedApp = '';
+  selectedPayment = '';
+  selectedBilling = '';
+  /** '' todos · 'ANY' cualquier novedad · o una novedad puntual. */
+  selectedNovelty: '' | 'ANY' | ContractNoveltyType = '';
   selectedStatus: string = '';
   searchTerm: string = '';
   Math: any = window.Math;
@@ -113,12 +125,103 @@ export class ContractsComponent implements OnInit {
       .subscribe((response) => {
         this.contracts = response.data;
         this.total = response.total;
+        this.buildFilterOptions();
         this.applyFilters();
       });
   }
 
+  private static readonly STATUS_ORDER = ['DRAFT', 'PENDING', 'ACTIVE', 'SUSPENDED', 'EXPIRED', 'TERMINATED', 'RENEWED', 'CANCELLED'];
+
+  private buildFilterOptions(): void {
+    const has = new Set(this.contracts.map((c) => c.status));
+    this.statuses = ContractsComponent.STATUS_ORDER.filter((s) => has.has(s));
+
+    const apps = new Map<string, string>();
+    for (const c of this.contracts) {
+      const key = this.appKey(c);
+      if (key && !apps.has(key)) apps.set(key, String(c.package.targetApplication).trim());
+    }
+    this.appOptions = [...apps].map(([key, label]) => ({ key, label })).sort((a, b) => a.label.localeCompare(b.label));
+
+    const modes = new Set(this.contracts.map((c) => this.paymentKey(c)));
+    this.paymentOptions = ['MONTHLY', 'SEMIANNUAL', 'ANNUAL', 'PLAN'].filter((m) => modes.has(m));
+
+    this.noveltyTotal = this.contracts.filter((c) => c.novelties?.length).length;
+    this.noveltyOptions = NOVELTY_TYPES.map((type) => {
+      const found = this.contracts.filter((c) => c.novelties?.some((n) => n.type === type));
+      return {
+        type,
+        label: noveltyFilterLabel(type, this.currentLanguage),
+        count: found.length,
+        high: !!found[0]?.novelties?.some((n) => n.type === type && n.severity === 'high'),
+      };
+    }).filter((o) => o.count > 0);
+
+    // Tras guardar un cambio, una opción elegida puede haber desaparecido
+    if (!this.statuses.includes(this.selectedStatus)) this.selectedStatus = '';
+    if (!apps.has(this.selectedApp)) this.selectedApp = '';
+    if (!this.paymentOptions.includes(this.selectedPayment)) this.selectedPayment = '';
+    const novelty = this.selectedNovelty;
+    if (novelty === 'ANY' ? !this.noveltyTotal : !this.noveltyOptions.some((o) => o.type === novelty)) this.selectedNovelty = '';
+  }
+
+  private appKey(c: Contract): string {
+    return String(c.package?.targetApplication || '').trim().toLowerCase();
+  }
+
+  private paymentKey(c: Contract): string {
+    return c.paymentPlan?.installments?.length ? 'PLAN' : c.mode;
+  }
+
+  paymentOptionLabel(key: string): string {
+    return this.getTranslation(`contracts.mode.${key}`);
+  }
+
+  setNovelty(value: '' | 'ANY' | ContractNoveltyType): void {
+    this.selectedNovelty = this.selectedNovelty === value ? '' : value;
+    this.applyFilters();
+  }
+
+  noveltyLabel(n: ContractNovelty): string {
+    return noveltyText(n, this.currentLanguage);
+  }
+
+  isHigh(contract: Contract): boolean {
+    return noveltyRank(contract) === 0;
+  }
+
+  /** Título de grupo encima de la fila: donde empiezan los que tienen novedades y donde empiezan los demás. */
+  groupTitle(index: number): 'attention' | 'ok' | null {
+    const i = (this.page - 1) * this.limit + index;
+    const group = (c: Contract) => (c.novelties?.length ? 'attention' : 'ok');
+    const current = group(this.filteredContracts[i]);
+    if (current === 'ok' && !this.filteredContracts[0]?.novelties?.length) return null;
+    return index === 0 || group(this.filteredContracts[i - 1]) !== current ? current : null;
+  }
+
+  groupCount(group: 'attention' | 'ok'): number {
+    return this.filteredContracts.filter((c) => !!c.novelties?.length === (group === 'attention')).length;
+  }
+
+  get hasFilters(): boolean {
+    return !!(this.searchTerm || this.selectedStatus || this.selectedApp || this.selectedPayment || this.selectedBilling || this.selectedNovelty);
+  }
+
+  clearFilters(): void {
+    this.searchTerm = this.selectedStatus = this.selectedApp = this.selectedPayment = this.selectedBilling = this.selectedNovelty = '';
+    this.applyFilters();
+  }
+
   applyFilters(): void {
-    let result = [...this.contracts];
+    let result = noveltiesFirst(this.contracts);
+
+    if (this.selectedNovelty) {
+      const type = this.selectedNovelty;
+      result = result.filter((c) => (type === 'ANY' ? !!c.novelties?.length : c.novelties?.some((n) => n.type === type)));
+    }
+    if (this.selectedApp) result = result.filter((c) => this.appKey(c) === this.selectedApp);
+    if (this.selectedPayment) result = result.filter((c) => this.paymentKey(c) === this.selectedPayment);
+    if (this.selectedBilling) result = result.filter((c) => Number(c.value) > 0 === (this.selectedBilling === 'PAID'));
 
     // Filtrar por estado
     if (this.selectedStatus) {
@@ -157,11 +260,6 @@ export class ContractsComponent implements OnInit {
     if (newPage >= 1 && newPage <= this.totalPages) {
       this.page = newPage;
     }
-  }
-
-  onStatusChange(status: string): void {
-    this.selectedStatus = status;
-    this.applyFilters();
   }
 
   onSearch(): void {
@@ -268,6 +366,22 @@ export class ContractsComponent implements OnInit {
       'contracts.title': { en: 'Contract Management', es: 'Gestión de Contratos' },
       'contracts.description': { en: 'Manage contracts and agreements', es: 'Gestionar contratos y acuerdos' },
       'contracts.allStatuses': { en: 'All Statuses', es: 'Todos los Estados' },
+      'contracts.allApps': { en: 'All Applications', es: 'Todas las Aplicaciones' },
+      'contracts.allPayments': { en: 'All Payment Terms', es: 'Todas las Formas de Pago' },
+      'contracts.allValues': { en: 'With and without cost', es: 'Con y sin costo' },
+      'contracts.paid': { en: 'With cost', es: 'Con costo' },
+      'contracts.free': { en: 'No cost', es: 'Sin costo' },
+      'contracts.mode.MONTHLY': { en: 'Monthly', es: 'Mensual' },
+      'contracts.mode.SEMIANNUAL': { en: 'Semiannual', es: 'Semestral' },
+      'contracts.mode.ANNUAL': { en: 'Annual', es: 'Anual' },
+      'contracts.mode.PLAN': { en: 'Installments', es: 'Por cuotas' },
+      'contracts.clearFilters': { en: 'Clear filters', es: 'Limpiar filtros' },
+      'contracts.all': { en: 'All', es: 'Todos' },
+      'contracts.withNovelties': { en: 'Needs attention', es: 'Con novedades' },
+      'contracts.noveltyFilter': { en: 'Filter by what needs attention', es: 'Filtrar por novedad' },
+      'contracts.group.attention': { en: 'Needs attention', es: 'Con novedades' },
+      'contracts.group.ok': { en: 'Nothing pending', es: 'Sin novedades' },
+      'contracts.empty': { en: 'No contracts match these filters.', es: 'Ningún contrato coincide con estos filtros.' },
       'contracts.code': { en: 'Code', es: 'Código' },
       'contracts.user': { en: 'User', es: 'Usuario' },
       'contracts.package': { en: 'Package', es: 'Paquete' },
