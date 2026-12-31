@@ -8,6 +8,7 @@ import { AuthService } from '../../shared/services/auth/auth.service';
 import { PlatformCostsComponent } from './platform-costs/platform-costs.component';
 import { PartnerIncomeComponent } from './partner-income/partner-income.component';
 import { EinvoicingIncomeComponent } from './einvoicing-income/einvoicing-income.component';
+import { EcosystemComponent } from './ecosystem/ecosystem.component';
 import { NewsBubble, NewsKind, bubblesFor, newKeys, playNewsSound } from '../../shared/utils/news-bubbles';
 
 /** Cada cuánto se refrescan los indicadores (solo con la pestaña visible). */
@@ -37,7 +38,7 @@ interface AttentionItem {
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [CommonModule, RouterLink, ChartModule, PlatformCostsComponent, PartnerIncomeComponent, EinvoicingIncomeComponent],
+  imports: [CommonModule, RouterLink, ChartModule, PlatformCostsComponent, PartnerIncomeComponent, EinvoicingIncomeComponent, EcosystemComponent],
   templateUrl: './home.component.html',
   styleUrl: './home.component.css',
 })
@@ -219,6 +220,8 @@ export class HomeComponent implements OnInit, OnDestroy {
     const items: AttentionItem[] = [];
     if (o.receivables.paymentReported) items.push({ icon: 'cash-stack', tone: 'warning', count: o.receivables.paymentReported, label: 'Pagos reportados por verificar', detail: 'Clientes que ya enviaron su comprobante', link: '/contracts' });
     if (o.receivables.overdueCount) items.push({ icon: 'exclamation-octagon-fill', tone: 'danger', count: o.receivables.overdueCount, label: 'Facturas vencidas', detail: `${this.money(o.receivables.overdueValue)} en mora`, link: '/contracts' });
+    const expired = o.alerts.expiredContracts || [];
+    if (expired.length) items.push({ icon: 'calendar-x-fill', tone: 'danger', count: expired.length, label: 'Contratos vencidos que siguen activos', detail: `El más antiguo venció hace ${expired[0].daysExpired} día(s): renuévalos o ciérralos`, link: '/contracts' });
     if (o.alerts.expiringContracts.length) items.push({ icon: 'hourglass-split', tone: 'warning', count: o.alerts.expiringContracts.length, label: 'Contratos por vencer (30 días)', detail: `El más próximo en ${o.alerts.expiringContracts[0].daysLeft} día(s)`, link: '/contracts' });
     if (o.clients.pendingSignature) items.push({ icon: 'pen-fill', tone: 'info', count: o.clients.pendingSignature, label: 'Contratos pendientes de firma', detail: 'Falta la firma del cliente o del administrador', link: '/contracts' });
     const ei = o.alerts.einvoicingRequests || [];
