@@ -1,0 +1,25 @@
+<section class="feed-panel">
+  <header class="feed-head">
+    <h2>Actividad reciente</h2>
+    <div class="feed-filters" role="group" aria-label="Filtrar la actividad">
+      <button *ngFor="let f of filters" type="button" [class.on]="filter === f.key" [attr.aria-pressed]="filter === f.key" (click)="setFilter(f.key)">{{ f.label }}</button>
+    </div>
+  </header>
+
+  <div class="feed-day" *ngFor="let d of days; trackBy: trackDay">
+    <h3>{{ d.label }}</h3>
+    <ul>
+      <li *ngFor="let r of d.rows; trackBy: trackRow" [class.fresh]="fresh.has(r.id)">
+        <a [routerLink]="r.link">
+          <span class="feed-icon" [ngClass]="'tone-' + r.tone"><svg viewBox="0 0 16 16" aria-hidden="true"><use [attr.xlink:href]="'./assets/icons/bootstrap-icons.svg#' + r.icon"/></svg></span>
+          <span class="feed-text" [title]="r.title + (r.detail ? ' · ' + r.detail : '')"><strong>{{ r.title }}</strong><small *ngIf="r.detail">{{ r.detail }}</small></span>
+          <span class="feed-todo" *ngIf="r.todo">{{ r.todo }}</span>
+          <time>{{ r.time }}</time>
+        </a>
+      </li>
+    </ul>
+  </div>
+
+  <p class="feed-empty" *ngIf="!days.length">{{ filter === 'all' ? 'Sin actividad en los últimos 30 días.' : 'Nada de esto en los últimos 30 días.' }}</p>
+  <button type="button" class="feed-more" *ngIf="total > page" (click)="toggle()">{{ expanded ? 'Ver menos' : 'Ver ' + (total - page) + ' más' }}</button>
+</section>
