@@ -69,6 +69,8 @@ export interface DashboardOverview {
   users: { total: number; active: number; unconfirmed: number; newToday: number; newWeek: number; logins24h: number; activeUsers24h: number };
   alerts: {
     expiringContracts: { id: string; code: string; endDate: string; client: string; package: string; daysLeft: number }[];
+    /** Pasó su fecha de fin y siguen activos. */
+    expiredContracts?: { id: string; code: string; endDate: string; client: string; package: string; daysExpired: number }[];
     overdueInvoices: { id: number; code: string; value: number; expirationDate: string; client: string; daysOverdue: number }[];
     /** Negocios que solicitaron la facturación electrónica (aún sin activar) y su avance. */
     einvoicingRequests?: { id: string; client: string; email: string; tier: string; requestedAt: string; daysWaiting: number; dataReady: boolean; numberingReady: boolean }[];
@@ -92,6 +94,41 @@ export interface DashboardOverview {
   };
 }
 
+export interface EcosystemApp {
+  application: string;
+  up: boolean;
+  detail: string | null;
+  latencyMs: number | null;
+  startedAt: string | null;
+  usage: { active7: number; active30: number; ever: number } | null;
+  metrics: Record<string, number> | null;
+  deploy: { result: string; at: string; url: string } | null;
+}
+
+export type RevenueChangeType = 'NEW' | 'EXPANDED' | 'REDUCED' | 'LOST';
+
+export interface EcosystemIndicators {
+  generatedAt: string;
+  apps: EcosystemApp[];
+  risk: {
+    days: number; count: number; monthly: number;
+    clients: { contractId: string; code: string | null; client: string; application: string; packageName: string; monthly: number; lastActivityAt: string | null; days: number | null }[];
+  };
+  conversion: {
+    started: number; converted: number; rate: number | null; converted30: number; expired: number;
+    byApp: { application: string; started: number; converted: number; expired: number; rate: number | null }[];
+  };
+  revenue: {
+    mrr: number; month: string; prevMonth: string;
+    /** null mientras no haya un mes anterior guardado. */
+    movement: {
+      new: number; expanded: number; reduced: number; lost: number; net: number;
+      changes: { type: RevenueChangeType; client: string; application: string; before: number; after: number }[];
+    } | null;
+    history: { month: string; value: number }[];
+  };
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -106,6 +143,11 @@ export class DashboardService {
 
   getOverview(): Observable<DashboardOverview> {
     return this.http.get<DashboardOverview>(`${this.apiUrl}/overview`);
+  }
+
+  /** Uso y salud de las apps, clientes en riesgo, conversión y movimiento del ingreso. */
+  getEcosystem(): Observable<EcosystemIndicators> {
+    return this.http.get<EcosystemIndicators>(`${this.apiUrl}/ecosystem`);
   }
 
   getRecentActivity(): Observable<any> {

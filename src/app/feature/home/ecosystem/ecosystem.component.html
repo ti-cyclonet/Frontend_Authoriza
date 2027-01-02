@@ -1,0 +1,106 @@
+<section class="eco" *ngIf="data as d; else state">
+  <article class="eco-panel">
+    <header class="eco-head">
+      <div>
+        <h2>Aplicaciones: uso y salud</h2>
+        <p>Cuentas que de verdad trabajaron en cada app, no solo las registradas. Cifras de los últimos 30 días, salvo donde dice otra cosa.</p>
+      </div>
+      <span class="eco-chip" [class.bad]="appsDown" [class.ok]="!appsDown">{{ appsDown ? appsDown + (appsDown === 1 ? ' app no responde' : ' apps no responden') : 'Todas responden' }}</span>
+    </header>
+    <ul class="eco-apps">
+      <li *ngFor="let a of apps; trackBy: trackByApp">
+        <div class="eco-app">
+          <span class="eco-dot" [class.bad]="!a.up" [attr.title]="a.up ? 'Responde' : a.detail"></span>
+          <strong>{{ a.label }}</strong>
+          <small *ngIf="!a.up" class="bad-text">{{ a.detail }}</small>
+        </div>
+        <div class="eco-use">
+          <ng-container *ngIf="a.usage as u; else noUse">
+            <span><b>{{ u.active7 }}</b> en 7 días</span>
+            <span><b>{{ u.active30 }}</b> en 30 días</span>
+          </ng-container>
+          <ng-template #noUse><span class="muted">{{ a.up && a.detail ? a.detail : 'Sin medición de uso' }}</span></ng-template>
+        </div>
+        <div class="eco-facts"><span *ngFor="let f of a.facts" [class.bad-text]="f.warn">{{ f.text }}</span></div>
+        <div class="eco-deploy">
+          <a *ngIf="a.deploy as dep; else noDeploy" [href]="dep.url" target="_blank" rel="noopener" [class.bad-text]="a.deployInfo?.tone === 'bad'" [class.warn-text]="a.deployInfo?.tone === 'warn'">
+            {{ a.deployInfo?.text }}<small>{{ dep.at | date: 'dd/MM/yyyy HH:mm' }}</small>
+          </a>
+          <ng-template #noDeploy><span class="muted">Sin datos de despliegue</span></ng-template>
+        </div>
+      </li>
+    </ul>
+  </article>
+
+  <div class="eco-row">
+    <article class="eco-panel">
+      <header class="eco-head">
+        <div><h2>Clientes en riesgo</h2><p>Pagan y llevan {{ d.risk.days }} días o más sin usar la app.</p></div>
+        <span class="eco-chip" [class.bad]="d.risk.count" [class.ok]="!d.risk.count">{{ d.risk.count }}</span>
+      </header>
+      <ng-container *ngIf="d.risk.count; else noRisk">
+        <p class="eco-lead"><b>{{ money(d.risk.monthly) }}</b> al mes en juego</p>
+        <ul class="eco-list">
+          <li *ngFor="let c of d.risk.clients">
+            <a routerLink="/contracts"><strong>{{ c.client }}</strong><small>{{ c.code }} · {{ c.packageName }}</small></a>
+            <span><strong>{{ c.days === null ? 'Nunca la ha usado' : c.days + ' días' }}</strong><small>{{ money(c.monthly) }} al mes</small></span>
+          </li>
+        </ul>
+        <p class="muted" *ngIf="d.risk.count > d.risk.clients.length">Y {{ d.risk.count - d.risk.clients.length }} más.</p>
+      </ng-container>
+      <ng-template #noRisk><p class="muted">Ningún cliente que paga lleva tanto tiempo sin entrar.</p></ng-template>
+    </article>
+
+    <article class="eco-panel">
+      <header class="eco-head">
+        <div><h2>Movimiento del ingreso mensual</h2><p>{{ monthName(d.revenue.month) | titlecase }} frente al cierre de {{ monthName(d.revenue.prevMonth) }}.</p></div>
+        <strong class="eco-total">{{ money(d.revenue.mrr) }}</strong>
+      </header>
+      <ng-container *ngIf="d.revenue.movement as m; else noMove">
+        <div class="eco-moves">
+          <div><small>Nuevo</small><b class="ok-text">{{ m.new ? '+' : '' }}{{ money(m.new) }}</b></div>
+          <div><small>Creció</small><b class="ok-text">{{ m.expanded ? '+' : '' }}{{ money(m.expanded) }}</b></div>
+          <div><small>Bajó</small><b class="bad-text">{{ m.reduced ? '−' : '' }}{{ money(m.reduced) }}</b></div>
+          <div><small>Perdido</small><b class="bad-text">{{ m.lost ? '−' : '' }}{{ money(m.lost) }}</b></div>
+        </div>
+        <ul class="eco-list" *ngIf="m.changes.length; else same">
+          <li *ngFor="let c of m.changes.slice(0, 5)">
+            <span><strong>{{ c.client }}</strong><small>{{ appLabel(c.application) }} · {{ changeLabels[c.type] }}</small></span>
+            <span class="eco-nowrap">{{ money(c.before) }} → <strong>{{ money(c.after) }}</strong></span>
+          </li>
+        </ul>
+        <ng-template #same><p class="muted">Sin cambios desde el mes pasado.</p></ng-template>
+      </ng-container>
+      <ng-template #noMove><p class="muted">Aún no hay un cierre de {{ monthName(d.revenue.prevMonth) }} para comparar. Los cierres se guardan desde ahora, así que el movimiento aparece al empezar el próximo mes.</p></ng-template>
+      <div class="eco-bars" *ngIf="bars.length > 1">
+        <div *ngFor="let b of bars" [title]="b.label + ': ' + money(b.value)"><i [style.height.%]="b.pct" [class.current]="b.current"></i><span>{{ b.label }}</span></div>
+      </div>
+    </article>
+
+    <article class="eco-panel">
+      <header class="eco-head">
+        <div><h2>De gratis a pago</h2><p>Cuentas que empezaron con un plan gratis.</p></div>
+        <strong class="eco-total">{{ d.conversion.rate === null ? '—' : d.conversion.rate + ' %' }}</strong>
+      </header>
+      <ng-container *ngIf="d.conversion.started; else noTrials">
+        <p class="eco-lead"><b>{{ d.conversion.converted }}</b> de {{ d.conversion.started }} pasaron a un plan pago ({{ d.conversion.converted30 }} en los últimos 30 días)</p>
+        <p class="eco-lead"><b [class.bad-text]="d.conversion.expired">{{ d.conversion.expired }}</b> {{ d.conversion.expired === 1 ? 'dejó' : 'dejaron' }} vencer el plan gratis sin comprar</p>
+        <table class="eco-table">
+          <thead><tr><th>App</th><th>Gratis</th><th>Pagaron</th><th>Vencidos</th><th>%</th></tr></thead>
+          <tbody><tr *ngFor="let a of d.conversion.byApp"><td>{{ appLabel(a.application) }}</td><td>{{ a.started }}</td><td>{{ a.converted }}</td><td>{{ a.expired }}</td><td>{{ a.rate }} %</td></tr></tbody>
+        </table>
+      </ng-container>
+      <ng-template #noTrials><p class="muted">Nadie ha empezado con un plan gratis todavía.</p></ng-template>
+    </article>
+  </div>
+</section>
+
+<ng-template #state>
+  <section class="eco-panel eco-state">
+    <ng-container *ngIf="failed; else loading">
+      No se pudieron cargar el uso y la salud de las aplicaciones.
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="load()">Reintentar</button>
+    </ng-container>
+    <ng-template #loading>Consultando las aplicaciones…</ng-template>
+  </section>
+</ng-template>
