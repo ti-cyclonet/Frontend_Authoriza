@@ -1,0 +1,42 @@
+.feed-panel { background: #fff; border: 1px solid #e8ebf3; border-radius: 16px; padding: 1rem 1.2rem 0.9rem; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.05); color: var(--marine-blue, hsl(213, 96%, 18%)); }
+.feed-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem 1rem; margin-bottom: 0.4rem; }
+.feed-head h2 { margin: 0; font-size: 1rem; font-weight: 700; }
+.feed-filters { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.feed-filters button { border: 1px solid #e8ebf3; background: #fff; color: #475569; border-radius: 999px; padding: 0.2rem 0.7rem; font-size: 0.75rem; font-weight: 600; cursor: pointer; }
+.feed-filters button:hover { background: #f8f9fc; }
+.feed-filters button.on { background: #4338ca; border-color: #4338ca; color: #fff; }
+button:focus-visible, a:focus-visible { outline: 2px solid #4338ca; outline-offset: 1px; }
+
+.feed-day h3 { margin: 0.45rem 0 0.1rem; font-size: 0.72rem; font-weight: 700; color: #64748b; }
+.feed-day ul { list-style: none; margin: 0; padding: 0; }
+.feed-day a { display: flex; align-items: center; gap: 0.6rem; padding: 0.15rem 0.4rem; border-radius: 8px; color: inherit; text-decoration: none; }
+.feed-day a:hover { background: #f8f9fc; }
+.fresh a { animation: fresh 3s ease-out; }
+@keyframes fresh { from { background: #e0e7ff; } to { background: transparent; } }
+
+.feed-icon { width: 24px; height: 24px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.75rem; flex-shrink: 0; }
+.feed-icon svg { width: 1em; height: 1em; fill: currentColor; }
+.tone-good { background: #ecfdf5; color: #047857; }
+.tone-warn { background: #fffbeb; color: #b45309; }
+.tone-bad { background: #fff1f2; color: #be123c; }
+.tone-info { background: #eef2ff; color: #4338ca; }
+.tone-muted { background: #f1f5f9; color: #64748b; }
+
+.feed-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.84rem; }
+.feed-text strong { font-weight: 600; }
+.feed-text small { margin-left: 0.5rem; color: #64748b; font-size: 0.78rem; }
+.feed-todo { flex-shrink: 0; padding: 0.1rem 0.5rem; border-radius: 999px; background: #fffbeb; color: #b45309; font-size: 0.7rem; font-weight: 700; }
+time { flex-shrink: 0; min-width: 4.6rem; text-align: right; color: #64748b; font-size: 0.72rem; white-space: nowrap; }
+
+.feed-empty { margin: 1.2rem 0; text-align: center; color: #64748b; font-size: 0.85rem; }
+.feed-more { display: block; margin: 0.4rem auto 0; border: 0; background: none; color: #4338ca; font-size: 0.8rem; font-weight: 600; padding: 0.3rem 0.8rem; border-radius: 8px; cursor: pointer; }
+.feed-more:hover { background: #eef2ff; }
+
+/* En el celular el texto pasa a dos líneas: cortado no diría nada */
+@media (max-width: 640px) {
+  .feed-day a { flex-wrap: wrap; align-items: flex-start; }
+  .feed-text { white-space: normal; flex-basis: calc(100% - 7.5rem); }
+  .feed-text small { display: block; margin-left: 0; }
+  .feed-todo { order: 1; margin-left: 2.1rem; }
+}
+@media (prefers-reduced-motion: reduce) { .fresh a { animation: none; } }

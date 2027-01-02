@@ -249,20 +249,7 @@
     </section>
 
     <!-- Actividad en vivo -->
-    <section class="panel">
-      <header class="panel-head">
-        <h2>Actividad reciente</h2>
-        <small>Se actualiza sola</small>
-      </header>
-      <ul class="feed" *ngIf="o.activity.length; else noActivity">
-        <li *ngFor="let a of o.activity; trackBy: trackById" [class.fresh]="freshActivity.has(a.id)" [class]="'lvl-' + (a.level || '').toLowerCase()">
-          <span class="feed-icon"><svg viewBox="0 0 16 16"><use [attr.xlink:href]="'./assets/icons/bootstrap-icons.svg#' + logIcon(a.action)"/></svg></span>
-          <span class="feed-body"><strong>{{ logLabel(a.action) }}</strong><small>{{ a.message }}</small></span>
-          <time class="feed-time" [attr.datetime]="a.createdAt">{{ relativeTime(a.createdAt) }}</time>
-        </li>
-      </ul>
-      <ng-template #noActivity><p class="empty">Aún no hay actividad registrada.</p></ng-template>
-    </section>
+    <app-activity-feed *ngIf="o.timeline" [events]="o.timeline"></app-activity-feed>
   </ng-container>
 
   <app-ecosystem *ngIf="isPlatformAdmin"></app-ecosystem>
