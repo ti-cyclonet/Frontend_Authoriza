@@ -57,6 +57,37 @@ export interface CustomerStats {
   pendingTotal: number;
 }
 
+export type ActivityKind =
+  | 'payment' | 'reported' | 'invoice'
+  | 'contract' | 'signed' | 'activated' | 'stopped' | 'plan'
+  | 'user' | 'deleted' | 'einvoicing' | 'onprem'
+  | 'access';
+
+/** Un hecho de la actividad reciente, o varios iguales del mismo día (count). */
+export interface ActivityEvent {
+  id: string;
+  kind: ActivityKind;
+  at: string;
+  /** Día en Colombia ('YYYY-MM-DD'). */
+  day: string;
+  /** Se sabe el día, no la hora. */
+  dateOnly?: boolean;
+  who: string;
+  code?: string | null;
+  plan?: string | null;
+  fromPlan?: string | null;
+  application?: string | null;
+  value?: number;
+  count?: number;
+  people?: string[];
+  business?: string | null;
+  storeClient?: boolean;
+  newClient?: boolean;
+  pending?: 'client-sign' | 'admin-sign' | 'confirm-email' | 'approve' | null;
+  status?: string;
+  apps?: string[];
+}
+
 export interface DashboardOverview {
   generatedAt: string;
   revenue: {
@@ -83,7 +114,8 @@ export interface DashboardOverview {
     signups: { date: string; count: number; clients?: number; others?: number }[];
   };
   customers?: CustomerStats;
-  activity: { id: string; level: string; action: string; message: string; createdAt: string }[];
+  /** Qué pasó en los últimos 30 días. Sin él, el backend es anterior y el panel no sale. */
+  timeline?: ActivityEvent[];
   /** Lo último de cada tipo: el panel lo compara con la consulta anterior para avisar. */
   news?: {
     contracts: { id: string; code: string; status: string; monthly: number; client: string; package: string }[];

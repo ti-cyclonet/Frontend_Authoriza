@@ -8,6 +8,7 @@ import { AuthService } from '../../shared/services/auth/auth.service';
 import { PlatformCostsComponent } from './platform-costs/platform-costs.component';
 import { PartnerIncomeComponent } from './partner-income/partner-income.component';
 import { EinvoicingIncomeComponent } from './einvoicing-income/einvoicing-income.component';
+import { ActivityFeedComponent } from './activity-feed/activity-feed.component';
 import { EcosystemComponent } from './ecosystem/ecosystem.component';
 import { NewsBubble, NewsKind, bubblesFor, newKeys, playNewsSound } from '../../shared/utils/news-bubbles';
 
@@ -38,7 +39,7 @@ interface AttentionItem {
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [CommonModule, RouterLink, ChartModule, PlatformCostsComponent, PartnerIncomeComponent, EinvoicingIncomeComponent, EcosystemComponent],
+  imports: [CommonModule, RouterLink, ChartModule, PlatformCostsComponent, PartnerIncomeComponent, EinvoicingIncomeComponent, EcosystemComponent, ActivityFeedComponent],
   templateUrl: './home.component.html',
   styleUrl: './home.component.css',
 })
@@ -54,8 +55,6 @@ export class HomeComponent implements OnInit, OnDestroy {
   sessionEnded = false;
   lastUpdated: Date | null = null;
   now = Date.now();
-  /** Ids de eventos que llegaron en la última actualización (se resaltan). */
-  freshActivity = new Set<string>();
   /** Burbujas de novedades (contrato, factura, pago o registro nuevo) y su sonido. */
   bubbles: NewsBubble[] = [];
   soundOn = true;
@@ -86,7 +85,6 @@ export class HomeComponent implements OnInit, OnDestroy {
   private keepAliveTimer: any;
   private clockTimer: any;
   private sub?: Subscription;
-  private seenActivity = new Set<string>();
   private readonly isBrowser: boolean;
 
   constructor(
@@ -102,7 +100,7 @@ export class HomeComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     if (!this.isBrowser) return;
     try { this.soundOn = localStorage.getItem(SOUND_KEY) !== 'off'; } catch { /* sin almacenamiento */ }
-    this.refresh(true);
+    this.refresh();
     this.refreshTimer = setInterval(() => { if (!document.hidden) this.refresh(); }, REFRESH_MS);
     // El token se renueva también con la pestaña en segundo plano: antes solo
     // se renovaba al actualizar los indicadores (que se pausan si la pestaña
@@ -145,7 +143,7 @@ export class HomeComponent implements OnInit, OnDestroy {
     window.location.href = '/login';
   }
 
-  refresh(first = false): void {
+  refresh(): void {
     if (this.refreshing || this.sessionEnded) return;
     this.refreshing = true;
     this.sub?.unsubscribe();
@@ -156,7 +154,6 @@ export class HomeComponent implements OnInit, OnDestroy {
       })),
     ).subscribe({
       next: ({ overview, stats }) => {
-        this.markFreshActivity(overview, first);
         this.detectNews(overview);
         this.overview = overview;
         this.stats = stats;
@@ -264,30 +261,6 @@ export class HomeComponent implements OnInit, OnDestroy {
     return this.money(v);
   }
 
-  relativeTime(iso: string): string {
-    const s = Math.max(0, Math.round((this.now - new Date(iso).getTime()) / 1000));
-    if (s < 60) return 'hace un momento';
-    if (s < 3600) return `hace ${Math.floor(s / 60)} min`;
-    if (s < 86400) return `hace ${Math.floor(s / 3600)} h`;
-    return new Date(iso).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' });
-  }
-
-  private readonly logMeta: Record<string, { icon: string; label: string }> = {
-    USER_CREATED: { icon: 'person-plus-fill', label: 'Usuario creado' },
-    USER_ACTIVATED: { icon: 'person-check-fill', label: 'Usuario activado' },
-    USER_DEACTIVATED: { icon: 'person-x-fill', label: 'Usuario desactivado' },
-    USER_DELETED: { icon: 'person-dash-fill', label: 'Usuario eliminado' },
-    CONTRACT_ACTIVATED: { icon: 'file-earmark-check-fill', label: 'Contrato activado' },
-    CONTRACT_DEACTIVATED: { icon: 'file-earmark-x-fill', label: 'Contrato desactivado' },
-    CONTRACT_UPGRADED: { icon: 'arrow-up-circle-fill', label: 'Cambio de plan' },
-    LOGIN: { icon: 'box-arrow-in-right', label: 'Inicio de sesión' },
-    LOGOUT: { icon: 'box-arrow-right', label: 'Cierre de sesión' },
-    PDF_GENERATED: { icon: 'file-pdf-fill', label: 'PDF generado' },
-  };
-
-  logIcon(action: string): string { return this.logMeta[action]?.icon || 'info-circle-fill'; }
-  logLabel(action: string): string { return this.logMeta[action]?.label || action; }
-
   private readonly appVisuals: { match: string; icon: string; color: string }[] = [
     { match: 'authoriza', icon: 'shield-lock-fill', color: '#7c3aed' },
     { match: 'inout', icon: 'truck', color: '#f2994a' },
@@ -330,11 +303,6 @@ export class HomeComponent implements OnInit, OnDestroy {
   };
 
   // ─── Gráficas ───────────────────────────────────────────────────────────
-
-  private markFreshActivity(o: DashboardOverview, first: boolean): void {
-    this.freshActivity = new Set(first ? [] : o.activity.filter((a) => !this.seenActivity.has(a.id)).map((a) => a.id));
-    o.activity.forEach((a) => this.seenActivity.add(a.id));
-  }
 
   // ─── Novedades: burbujas con sonido ─────────────────────────────────────
 
