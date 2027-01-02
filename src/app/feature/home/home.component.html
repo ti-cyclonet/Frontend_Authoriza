@@ -140,16 +140,21 @@
           </div>
         </ng-template>
 
-        <div class="attn-list" *ngIf="o.alerts.overdueInvoices.length || o.alerts.expiringContracts.length || o.alerts.einvoicingRequests?.length">
+        <div class="attn-list" *ngIf="o.alerts.overdueInvoices.length || o.alerts.expiredContracts?.length || o.alerts.expiringContracts.length || o.alerts.einvoicingRequests?.length">
           <div class="attn-row" *ngFor="let i of o.alerts.overdueInvoices; trackBy: trackById">
             <span class="dot dot-danger"></span>
             <span class="attn-row-main">{{ i.code || 'Factura' }} · {{ i.client }}</span>
             <span class="attn-row-meta">{{ money(i.value) }} · {{ i.daysOverdue }} d vencida</span>
           </div>
-          <div class="attn-row" *ngFor="let c of o.alerts.expiringContracts; trackBy: trackById">
+          <div class="attn-row" *ngFor="let c of (o.alerts.expiredContracts || []).slice(0, 5); trackBy: trackById">
+            <span class="dot dot-danger"></span>
+            <span class="attn-row-main">{{ c.code }} · {{ c.client }}</span>
+            <span class="attn-row-meta">{{ c.package }} · venció hace {{ c.daysExpired }} d</span>
+          </div>
+          <div class="attn-row" *ngFor="let c of o.alerts.expiringContracts.slice(0, 5); trackBy: trackById">
             <span class="dot dot-warning"></span>
             <span class="attn-row-main">{{ c.code }} · {{ c.client }}</span>
-            <span class="attn-row-meta">{{ c.package }} · vence en {{ c.daysLeft }} d</span>
+            <span class="attn-row-meta">{{ c.package }} · {{ c.daysLeft ? 'vence en ' + c.daysLeft + ' d' : 'vence hoy' }}</span>
           </div>
           <div class="attn-row" *ngFor="let r of o.alerts.einvoicingRequests || []; trackBy: trackById" [title]="r.email">
             <span class="dot dot-info"></span>
@@ -260,6 +265,7 @@
     </section>
   </ng-container>
 
+  <app-ecosystem *ngIf="isPlatformAdmin"></app-ecosystem>
   <app-partner-income *ngIf="isPlatformAdmin"></app-partner-income>
   <app-einvoicing-income *ngIf="isPlatformAdmin"></app-einvoicing-income>
   <app-platform-costs *ngIf="isPlatformAdmin"></app-platform-costs>

@@ -1,0 +1,61 @@
+:host { display: block; margin-top: 1rem; }
+.eco-panel { background: #fff; border: 1px solid #e8ebf3; border-radius: 16px; padding: 1.1rem 1.2rem; min-width: 0; box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 8px 24px rgba(15, 23, 42, .05); }
+.eco-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
+.eco-head { display: flex; justify-content: space-between; align-items: flex-start; gap: .75rem; margin-bottom: .8rem; }
+.eco-head h2 { margin: 0; font-size: 1rem; font-weight: 700; color: hsl(213, 96%, 18%); }
+.eco-head p { margin: .2rem 0 0; font-size: .76rem; color: #64748b; }
+.eco-total { font-size: 1.25rem; color: hsl(213, 96%, 18%); white-space: nowrap; }
+.eco-chip { padding: .15rem .6rem; border-radius: 999px; font-size: .75rem; font-weight: 700; white-space: nowrap; }
+.eco-chip.ok { background: #ecfdf5; color: #047857; }
+.eco-chip.bad { background: #fff1f2; color: #be123c; }
+.muted { color: #64748b; font-size: .82rem; margin: 0; }
+.ok-text { color: #047857; }
+.warn-text { color: #b45309 !important; }
+.bad-text { color: #be123c !important; }
+
+.eco-apps, .eco-list { list-style: none; margin: 0; padding: 0; }
+.eco-apps li { display: grid; grid-template-columns: 150px 190px minmax(0, 1fr) 160px; gap: 1rem; align-items: center; padding: .7rem 0; border-top: 1px solid #f1f3f9; font-size: .82rem; }
+.eco-app { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .5rem; }
+.eco-app strong { font-size: .9rem; color: #0f172a; }
+.eco-app small { flex-basis: 100%; padding-left: 1.1rem; }
+.eco-dot { width: 9px; height: 9px; border-radius: 50%; background: #10b981; flex-shrink: 0; }
+.eco-dot.bad { background: #e11d48; }
+.eco-use { display: flex; gap: 1rem; color: #64748b; }
+.eco-use b { font-size: 1.05rem; color: #0f172a; }
+.eco-facts { display: flex; flex-wrap: wrap; gap: .15rem 1.1rem; color: #334155; }
+.eco-deploy a { color: #334155; text-decoration: none; display: block; }
+.eco-deploy a:hover { text-decoration: underline; }
+.eco-deploy small { display: block; color: #64748b; }
+
+.eco-lead { margin: 0 0 .5rem; font-size: .85rem; color: #334155; }
+.eco-lead b { font-size: 1.1rem; color: #0f172a; }
+.eco-list li { display: flex; justify-content: space-between; gap: .75rem; padding: .5rem 0; border-top: 1px solid #f1f3f9; font-size: .8rem; }
+.eco-list li > * { min-width: 0; color: inherit; text-decoration: none; }
+.eco-list li > :first-child { flex: 1; }
+.eco-list li > :first-child strong, .eco-list small { display: block; overflow: hidden; text-overflow: ellipsis; }
+.eco-list li > :last-child { text-align: right; white-space: nowrap; }
+.eco-list small { color: #64748b; font-size: .74rem; }
+.eco-moves { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-bottom: .6rem; }
+.eco-moves div { border: 1px solid #e8ebf3; border-radius: 10px; padding: .45rem .65rem; }
+.eco-moves small { display: block; color: #64748b; font-size: .74rem; }
+.eco-bars { display: flex; gap: 6px; height: 96px; margin-top: .9rem; }
+.eco-bars > div { flex: 1; display: grid; grid-template-rows: 1fr auto; align-items: end; justify-items: center; gap: 4px; }
+.eco-bars i { width: 70%; max-width: 28px; min-height: 2px; border-radius: 4px 4px 0 0; background: #c7d2fe; }
+.eco-bars i.current { background: #4f46e5; }
+.eco-bars span { font-size: .7rem; color: #64748b; }
+.eco-table { width: 100%; font-size: .8rem; margin-top: .4rem; font-variant-numeric: tabular-nums; }
+.eco-table th { color: #64748b; font-weight: 600; }
+.eco-table th, .eco-table td { padding: .35rem .2rem; border-top: 1px solid #f1f3f9; text-align: right; }
+.eco-table th:first-child, .eco-table td:first-child { text-align: left; }
+.eco-state { font-size: .85rem; color: #64748b; }
+
+@media (max-width: 1200px) {
+  .eco-row { grid-template-columns: 1fr; }
+  .eco-apps li { grid-template-columns: 130px 180px minmax(0, 1fr); }
+  .eco-deploy { grid-column: 2 / -1; }
+}
+@media (max-width: 700px) {
+  .eco-apps li { grid-template-columns: 1fr; gap: .35rem; }
+  .eco-deploy { grid-column: auto; }
+  .eco-facts { flex-direction: column; }
+}
